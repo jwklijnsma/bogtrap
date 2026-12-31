@@ -4,7 +4,7 @@
 #
 #   sudo tests/modules/install.sh bogtrap-host-X.Y.Z.tar.gz
 set -euo pipefail
-[ "${CI:-}" = true ] || [ -n "${GITHUB_ACTIONS:-}" ] || [ "${BOGTRAP_THROWAWAY:-}" = yes ] || {
+[ "${BOGTRAP_THROWAWAY:-}" = yes ] || {
   echo "This changes the whole machine. Set BOGTRAP_THROWAWAY=yes if it may." >&2; exit 1; }
 package="$(realpath "$1")"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT

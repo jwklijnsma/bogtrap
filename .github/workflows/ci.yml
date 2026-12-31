@@ -104,7 +104,7 @@ jobs:
         run: |
           mkdir gates && cp target/debug/bogtrap-gate "gates/bogtrap-gate-$(uname -m)"
           modules/package.sh 0.0.0 gates dist
-          sudo tests/modules/install.sh dist/bogtrap-host-0.0.0.tar.gz
+          sudo BOGTRAP_THROWAWAY=yes tests/modules/install.sh dist/bogtrap-host-0.0.0.tar.gz
 
   chart:
     runs-on: ubuntu-latest
