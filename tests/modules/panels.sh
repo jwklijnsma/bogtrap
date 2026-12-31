@@ -8,8 +8,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 T="$(mktemp -d)"
 GATE="${GATE:-target/debug/bogtrap-gate}"
+pid=''
 TOKEN=token-for-the-tests-0123456789
-trap 'kill "$pid" 2>/dev/null || true; rm -rf "$T"' EXIT
+trap 'kill "$pid" 2>/dev/null; wait 2>/dev/null; rm -rf "$T"' EXIT
 step() { printf '\n== %s\n' "$*"; }
 fail() { printf 'FAILED: %s\n' "$*" >&2; exit 1; }
 
