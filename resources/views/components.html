@@ -1,0 +1,25 @@
+{# Hidden fields every form needs; method for PUT and DELETE. #}
+{% macro csrf(method="") %}{{ csrf_field() }}{% if method %}<input type="hidden" name="_method" value="{{ method }}">{% endif %}{% endmacro %}
+
+{% macro field(name, label, value="", type="text", hint="", placeholder="", required=false, autocomplete="off") %}
+<div class="field">
+  <label for="{{ name }}">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ old(name, value) if type != "password" }}" placeholder="{{ placeholder }}" autocomplete="{{ autocomplete }}"{{ " required" if required }}>
+  {% if hint %}<div class="hint">{{ hint }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro check(name, title, text, on=false) %}
+<label class="check">
+  <input type="checkbox" name="{{ name }}" value="true"{{ " checked" if on }}>
+  <span><b>{{ title }}</b> {{ text }}</span>
+</label>
+{% endmacro %}
+
+{% macro points(v) %}<span class="points"><meter min="0" max="100" value="{{ v.score }}" aria-label="Points"></meter> {{ v.score }}</span>{% endmacro %}
+
+{% macro state(v) %}
+{% if v.blocked %}<span class="badge bad"><span class="dot"></span>Blocked</span>
+{% elif v.caught_at %}<span class="badge warn">Caught</span>
+{% else %}<span class="badge">Suspicious</span>{% endif %}
+{% endmacro %}

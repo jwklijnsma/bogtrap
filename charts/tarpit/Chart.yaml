@@ -1,0 +1,11 @@
+apiVersion: v2
+name: tarpit
+description: Decoys that catch and block AI attack agents, with a web GUI
+type: application
+version: 0.1.0
+appVersion: "latest"
+home: https://jwklijnsma.github.io/test-app/
+sources:
+  - https://github.com/jwklijnsma/test-app
+keywords: [security, honeypot, tarpit, deception, ai-agents]
+kubeVersion: ">=1.26.0-0"

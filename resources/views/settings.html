@@ -1,0 +1,35 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<form method="POST" action="/settings">
+  {{ ui.csrf("PUT") }}
+  <div class="card">
+    <h2>Blocking</h2>
+    {{ ui.check("block", "Block caught visitors", "Off: only watch and send alerts. A good way to start.", setting.block) }}
+    <div class="row">
+      {{ ui.field("block_hours", "Block for (hours)", setting.block_hours, type="number", hint="Starts again with every request to a decoy.", required=true) }}
+      {{ ui.field("drip_seconds", "Slow answers take (seconds)", setting.drip_seconds, type="number", hint="0 to 300. Many tools give up after 10 to 30 seconds without data; these keep sending a little.", required=true) }}
+    </div>
+    <div class="field">
+      <label for="allow">Never block</label>
+      <textarea id="allow" name="allow" class="mono" placeholder="192.168.1.0/24">{{ old("allow", setting.allow) }}</textarea>
+      <div class="hint">Addresses and networks, one per line: your office, your monitoring, your own security scanner.</div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Decoys</h2>
+    {{ ui.field("prefix", "Path of the decoys", setting.prefix, hint="Choose your own, such as finance-export: an attacker who knows Tarpit knows the default. Change it in your proxy and robots.txt too.", required=true) }}
+  </div>
+  <div class="card">
+    <h2>Alerts</h2>
+    {{ ui.field("webhook_url", "Webhook", "", hint=("One is set. Leave this empty to keep it." if webhook else "Gets a JSON message for every catch. Slack, Mattermost and Discord show it as it is."), placeholder="https://") }}
+    {% if webhook %}{{ ui.check("webhook_off", "Remove the webhook", "No more messages.") }}{% endif %}
+  </div>
+  <div class="actions"><button class="btn primary">Save</button></div>
+</form>
+{% if webhook %}
+<div class="sep"></div>
+<form method="POST" action="/settings/alert">{{ ui.csrf() }}<button class="btn">Send a test message</button></form>
+{% endif %}
+{% endblock %}

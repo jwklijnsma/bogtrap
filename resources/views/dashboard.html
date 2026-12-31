@@ -1,0 +1,36 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+{% if not status.checks %}
+<div class="flash warn">Your proxy does not ask the gate yet, so nobody is blocked on your site. <a href="/connect">Connect your site</a></div>
+{% elif status.unknown %}
+<div class="flash warn">{{ status.unknown }} of {{ status.checks }} checks came without the visitor's address, and those visitors cannot be blocked. <a href="/connect">Look at the proxy</a></div>
+{% endif %}
+{% if not setting.block %}<div class="flash warn">Tarpit only watches: caught visitors are not blocked. {% if can_edit %}<a href="/settings">Change this</a>{% endif %}</div>{% endif %}
+<div class="grid">
+  <div class="card"><div class="muted">Blocked now</div><div class="stat">{{ status.blocked }}</div></div>
+  <div class="card"><div class="muted">Caught</div><div class="stat">{{ status.caught }}</div></div>
+  <div class="card"><div class="muted">Time they lost</div><div class="stat">{{ status.held_seconds|duration }}</div><div class="muted small">{{ status.held_now }} waiting for an answer now</div></div>
+  <div class="card"><div class="muted">Suspicious</div><div class="stat">{{ status.suspects }}</div><div class="muted small">Forgotten after a day</div></div>
+</div>
+<div class="card flush">
+  <div class="card-head"><h2>Caught in the last 14 days</h2></div>
+  <svg class="chart" viewBox="0 0 560 122" role="img" aria-label="Catches per day, at most {{ most }}">
+    {% for d in days %}<rect x="{{ d.x }}" y="{{ d.y }}" width="32" height="{{ d.height }}" rx="3"{% if d.count %} class="on"{% endif %}><title>{{ d.count }}</title></rect>{% if d.count %}<text x="{{ d.x + 16 }}" y="{{ d.y - 5 }}">{{ d.count }}</text>{% endif %}{% if loop.index is even %}<text x="{{ d.x + 16 }}" y="117">{{ d.day|day }}</text>{% endif %}{% endfor %}
+  </svg>
+</div>
+<div class="card flush">
+  <div class="card-head"><h2>Latest catches</h2><div class="spacer"></div><a href="/visitors">All</a></div>
+  {% if latest %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Address</th><th>Why</th><th>Site</th><th>Caught</th><th></th></tr></thead>
+    <tbody>
+    {% for v in latest %}
+      <tr><td class="mono"><a href="/visitors/{{ v.id }}">{{ v.address }}</a></td><td>{{ v.main_reason }}</td><td class="content">{{ v.host or "-" }}</td><td class="nowrap">{{ v.caught_at|ago }}</td><td class="right">{{ ui.state(v) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<div class="empty">Nobody was caught yet.</div>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+# The gate, the web GUI and its scheduler. Works with Docker Compose and podman-compose.
+# Run from the repository root:
+#
+#   cp deploy/.env.example deploy/.env      # set the address and the secrets
+#   docker compose -f deploy/docker-compose.yml up -d
+#
+# GUI: http://<this machine>:8080
+# For your proxy: decoys on port 7000, the check on port 7001 (only on TP_CHECK_BIND)
+name: tarpit
+
+services:
+  gate:
+    image: ghcr.io/jwklijnsma/tarpit-gate:${TP_VERSION:-latest}
+    build: { context: .., target: gate }
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      TP_GATE_TOKEN: ${TP_GATE_TOKEN:?set TP_GATE_TOKEN in deploy/.env}
+      TP_PROXY_HOPS: ${TP_PROXY_HOPS:-1}
+    volumes: [gate:/data]
+    ports:
+      - "${TP_DECOY_BIND:-127.0.0.1}:7000:7000"
+      - "${TP_CHECK_BIND:-127.0.0.1}:7001:7001"   # keep this one off the internet
+
+  panel:
+    image: ghcr.io/jwklijnsma/tarpit:${TP_VERSION:-latest}
+    build: { context: .., target: panel }
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment: &panel-env
+      APP_URL: ${TP_PANEL_URL:?set TP_PANEL_URL in deploy/.env}
+      TP_ADMIN_EMAIL: ${TP_ADMIN_EMAIL:?set TP_ADMIN_EMAIL in deploy/.env}
+      TP_ADMIN_PASSWORD: ${TP_ADMIN_PASSWORD:?set TP_ADMIN_PASSWORD in deploy/.env}
+      TP_REQUIRE_2FA: ${TP_REQUIRE_2FA:-false}
+      TP_PUBLIC_PAGE: ${TP_PUBLIC_PAGE:-true}
+      TP_GATE_URL: http://gate:7001
+      TP_GATE_TOKEN: ${TP_GATE_TOKEN:?set TP_GATE_TOKEN in deploy/.env}
+      # Single sign-on, off while the issuer is empty
+      TP_OIDC_ISSUER: ${TP_OIDC_ISSUER:-}
+      TP_OIDC_CLIENT_ID: ${TP_OIDC_CLIENT_ID:-}
+      TP_OIDC_CLIENT_SECRET: ${TP_OIDC_CLIENT_SECRET:-}
+      TP_OIDC_NAME: ${TP_OIDC_NAME:-single sign-on}
+      TP_OIDC_ALLOWED_GROUPS: ${TP_OIDC_ALLOWED_GROUPS:-}
+      TP_OIDC_OPERATOR_GROUPS: ${TP_OIDC_OPERATOR_GROUPS:-}
+      TP_OIDC_ADMIN_GROUPS: ${TP_OIDC_ADMIN_GROUPS:-}
+      TP_OIDC_LINK_BY_EMAIL: ${TP_OIDC_LINK_BY_EMAIL:-false}
+    volumes: [panel:/data]
+    ports: ["${TP_PANEL_PORT:-8080}:8080"]
+    depends_on: [gate]
+
+  scheduler:
+    image: ghcr.io/jwklijnsma/tarpit:${TP_VERSION:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["schedule"]
+    healthcheck: { disable: true }
+    environment: *panel-env
+    volumes: [panel:/data]
+    depends_on: [panel]
+
+volumes:
+  gate:
+  panel:

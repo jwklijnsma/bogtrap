@@ -1,0 +1,43 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}{{ v.address }}{% endblock %}
+{% block lead %}<p>{{ ui.state(v) }} <span class="muted">{% if v.blocked %}until {{ v.blocked_until|when }} UTC{% elif v.caught_at %}{{ v.caught_at|ago }}{% endif %}</span></p>{% endblock %}
+{% block actions %}{% if can_edit %}
+<form method="POST" action="/visitors/{{ v.id }}" class="inline" data-confirm="Let {{ v.address }} in again?">{{ ui.csrf("DELETE") }}<button class="btn">{{ "Unblock" if v.blocked else "Forget" }}</button></form>
+<form method="POST" action="/visitors/{{ v.id }}/allow" class="inline" data-confirm="Never block {{ v.address }}?">{{ ui.csrf() }}<button class="btn">Never block</button></form>
+{% endif %}{% endblock %}
+{% block content %}
+<div class="two">
+  <div class="card flush">
+    <div class="card-head"><h2>Why</h2><div class="spacer"></div>{{ ui.points(v) }}</div>
+    {% if v.signals %}
+    <table><tbody>
+      {% for s in v.signals %}<tr><td>{{ v.reasons[loop.index0] }}</td><td class="right nowrap muted">{{ s.at|when }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<div class="empty">Nothing yet, apart from the tools it uses.</div>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Who</h2>
+    <dl class="kv">
+      <dt>Site</dt><dd>{{ v.host or "-" }}</dd>
+      <dt>Tools</dt><dd>{{ v.tools|join(", ") or "-" }}</dd>
+      <dt>First seen</dt><dd>{{ v.first_at|when }} UTC</dd>
+      <dt>Last seen</dt><dd>{{ v.last_at|when }} UTC</dd>
+      <dt>Suspicious requests</dt><dd>{{ v.requests }}</dd>
+      <dt>Folders opened</dt><dd>{{ v.folders }}</dd>
+      <dt>Time lost</dt><dd>{{ v.held_seconds|duration }}</dd>
+      <dt>Refused on your site</dt><dd>{{ v.refused }} requests</dd>
+      {% if v.note %}<dt>Note</dt><dd>{{ v.note }}</dd>{% endif %}
+    </dl>
+  </div>
+</div>
+{% if v.agents %}<div class="card"><h2>Calls itself</h2>{% for a in v.agents %}<div class="mono small">{{ a }}</div>{% endfor %}</div>{% endif %}
+<div class="card flush">
+  <div class="card-head"><h2>In the decoys</h2><span class="muted small">The newest 60 requests</span></div>
+  {% if v.trail %}
+  <div class="table-wrap"><table class="trail"><tbody>
+    {% for t in v.trail|reverse %}<tr><td class="nowrap muted">{{ t.at|when }}</td><td class="mono">{{ t.method }}</td><td class="mono content">{{ t.path }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty">It did not open a decoy.</div>{% endif %}
+</div>
+{% endblock %}

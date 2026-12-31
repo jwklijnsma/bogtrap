@@ -1,0 +1,86 @@
+{% extends "layouts.app" %}
+{% block title %}Connect your site{% endblock %}
+{% block lead %}<p class="muted">Three things: let your proxy ask the gate, send the decoy paths to it, and hide a link.</p>{% endblock %}
+{% macro code(id, text) %}<pre><code id="{{ id }}">{{ text }}</code></pre><button type="button" class="btn small" data-copy="{{ id }}">Copy</button>{% endmacro %}
+{% block content %}
+<div class="card">
+  {% if not status %}<span class="badge bad">The gate cannot be reached</span>
+  {% elif not status.checks %}<span class="badge warn">Waiting</span> No proxy has asked the gate yet.
+  {% elif status.unknown == status.checks %}<span class="badge bad">No addresses</span> Your proxy asks the gate, but does not send <code>X-Forwarded-For</code>. Nobody can be blocked.
+  {% else %}<span class="badge ok"><span class="dot"></span>Connected</span> {{ status.checks }} requests checked since the gate started.{% endif %}
+</div>
+<div class="card">
+  <h2>1. Your proxy</h2>
+  <p>In these examples the gate is <code>gate</code>, with the decoys on port 7000 and the check on port 7001. Keep port 7001 off the internet.</p>
+  <h3>Traefik</h3>
+  {{ code("traefik", 'http:
+  middlewares:
+    tarpit:
+      forwardAuth:
+        address: "http://gate:7001/check"
+  routers:
+    decoys:
+      rule: "Host(`shop.example.net`) && (PathPrefix(`/' ~ prefix ~ '`) || PathPrefix(`/.env`))"
+      priority: 1000
+      service: tarpit
+    shop:                       # your own router
+      rule: "Host(`shop.example.net`)"
+      middlewares: [tarpit]
+      service: shop
+  services:
+    tarpit:
+      loadBalancer:
+        servers: [{ url: "http://gate:7000" }]') }}
+  <h3>nginx</h3>
+  {{ code("nginx", 'location = /_tarpit {
+    internal;
+    proxy_pass http://gate:7001/check;
+    proxy_pass_request_body off;
+    proxy_set_header Content-Length "";
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-Method $request_method;
+    proxy_set_header X-Forwarded-Uri $request_uri;
+}
+location ~ ^/(' ~ prefix ~ '(/|$)|\\.env) {
+    proxy_pass http://gate:7000;
+    proxy_buffering off;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+}
+location / {
+    auth_request /_tarpit;
+    # ... what was here already
+}') }}
+  <h3>Caddy</h3>
+  {{ code("caddy", 'shop.example.net {
+    @decoys path /' ~ prefix ~ ' /' ~ prefix ~ '/* /.env*
+    handle @decoys {
+        reverse_proxy gate:7000 {
+            flush_interval -1
+        }
+    }
+    handle {
+        forward_auth gate:7001 {
+            uri /check
+        }
+        reverse_proxy shop:8080
+    }
+}') }}
+</div>
+<div class="card">
+  <h2>2. robots.txt</h2>
+  <p>Keeps search engines out of the decoys.</p>
+  {{ code("robots", "User-agent: *
+Disallow: /" ~ prefix ~ "/") }}
+</div>
+<div class="card">
+  <h2>3. A link nobody sees</h2>
+  <p>Put this in the HTML of your site, for example in the footer.</p>
+  {{ code("link", '<a href="/' ~ prefix ~ '/" rel="nofollow" tabindex="-1" aria-hidden="true" hidden>archive</a>') }}
+</div>
+<div class="card">
+  <h2>A firewall instead, or as well</h2>
+  <p>The gate has a list of blocked addresses at <code>http://gate:7001/blocklist.txt</code>, one per line. Use any user name, with <code>TP_GATE_TOKEN</code> as the password.</p>
+</div>
+{% endblock %}

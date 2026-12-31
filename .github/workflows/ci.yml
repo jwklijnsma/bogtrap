@@ -1,0 +1,95 @@
+name: ci
+
+# Tests tarpit: formatting, clippy, the unit and feature tests of both programs, single sign-on
+# over real HTTP, shell scripts and the chart.
+# No secrets; safe for every push and pull request.
+# The images and the end-to-end test behind a real proxy are in docker.yml.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Called by release.yml, so a release is only tagged on a commit that passes.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to check
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  rust:
+    runs-on: ${{ vars.TARPIT_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+          rustc --version
+          echo "week=$(date +%G-%V)" >> "$GITHUB_ENV"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}-${{ env.week }}
+          restore-keys: rust-${{ runner.os }}-
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: Unit and feature tests
+        run: cargo test --locked --workspace
+      - name: Single sign-on over real HTTP
+        run: |
+          cargo build --locked
+          python3 tests/test_sso.py -v
+
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: shellcheck
+        run: shellcheck docker/*.sh tests/e2e/*.sh
+
+  chart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: helm lint
+        run: helm lint --strict charts/tarpit
+      - name: Render and validate against the Kubernetes API schemas
+        run: |
+          set -euo pipefail
+          curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar -xz -C /tmp kubeconform
+          render() { helm template test charts/tarpit "$@" | /tmp/kubeconform -strict -summary -skip ServiceMonitor -kubernetes-version 1.31.0; }
+          render
+          render --set gate.ingress.enabled=true --set panel.ingress.enabled=true --set metrics.serviceMonitor.enabled=true
+          render --set panel.database.type=postgres --set panel.database.url=postgres://u:p@db/tarpit --set networkPolicy.enabled=false
+          render --set sso.enabled=true --set sso.issuer=https://auth.example.net/ --set sso.adminGroups='{admins,ops}'
+          render --set existingSecret=mine --set gate.persistence.existingClaim=gate --set panel.persistence.existingClaim=panel
+      - name: Settings that cannot work are refused
+        run: |
+          if helm template test charts/tarpit --set panel.database.type=postgres >/dev/null 2>&1; then
+            echo "::error::postgres without a URL should have been refused"; exit 1
+          fi

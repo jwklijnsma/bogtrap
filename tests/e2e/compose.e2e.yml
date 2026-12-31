@@ -1,0 +1,13 @@
+# A site behind Traefik next to the setup in deploy/docker-compose.yml. Every agent gets an
+# address of its own in this network.
+services:
+  proxy:
+    image: traefik:v3
+    command: [--entrypoints.web.address=:80, --providers.file.filename=/etc/traefik/dynamic.yml]
+    volumes: ["../tests/e2e/traefik.yml:/etc/traefik/dynamic.yml:ro"]
+    networks: { default: { ipv4_address: 172.30.77.2 } }
+  shop:
+    image: traefik/whoami:latest
+networks:
+  default:
+    ipam: { config: [{ subnet: 172.30.77.0/24, ip_range: 172.30.77.16/28 }] }
