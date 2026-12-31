@@ -11,7 +11,7 @@ pub struct Alerts(reqwest::Client);
 impl Alerts {
     pub fn new() -> Result<Self, String> {
         reqwest::Client::builder()
-            .user_agent(concat!("tarpit/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("bogtrap/", env!("CARGO_PKG_VERSION")))
             .timeout(Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())
             .build()
@@ -40,7 +40,7 @@ impl Alerts {
     }
 
     pub async fn test(&self, url: &str) -> Result<(), String> {
-        self.send(url, "test", "Tarpit: this is a test. Alerts for catches arrive here.", None).await
+        self.send(url, "test", "Bogtrap: this is a test. Alerts for catches arrive here.", None).await
     }
 }
 
@@ -56,7 +56,7 @@ pub fn caught(app: &Arc<App>, visitor: Visitor) {
     tokio::spawn(async move {
         let state = if visitor.is_blocked() { "blocked" } else { "not blocked" };
         let on = if visitor.host.is_empty() { String::new() } else { format!(" on {}", visitor.host) };
-        let text = format!("Tarpit caught {}{on} ({state}): {}.", visitor.address, what.join("; "));
+        let text = format!("Bogtrap caught {}{on} ({state}): {}.", visitor.address, what.join("; "));
         for wait in [0, 5, 30] {
             tokio::time::sleep(Duration::from_secs(wait)).await;
             match app.alerts.send(&url, "caught", &text, Some(&visitor)).await {

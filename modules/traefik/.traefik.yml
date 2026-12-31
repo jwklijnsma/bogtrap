@@ -1,0 +1,8 @@
+displayName: Bogtrap
+type: middleware
+import: github.com/jwklijnsma/bogtrap/modules/traefik
+summary: Decoys that catch AI attack agents, and blocking of who was caught
+testData:
+  check: http://127.0.0.1:7001
+  decoys: http://127.0.0.1:7000
+  path: ops-archive

@@ -2,7 +2,7 @@
 {% macro item(url, label) %}<a class="side-item{{ " on" if path == url or path is startingwith(url ~ "/") }}" href="{{ url }}">{{ label }}</a>{% endmacro %}
 {% block body %}
 <header class="topbar">
-  <a class="brand" href="/dashboard"><img src="/favicon.svg" alt=""><span>Tarpit</span><span class="mono muted version">{{ version }}</span></a>
+  <a class="brand" href="/dashboard"><img src="/favicon.svg" alt=""><span>Bogtrap</span><span class="mono muted version">{{ version }}</span></a>
   <div class="spacer"></div>
   <a href="/account" title="Your account">{{ me.email }}</a>
   <span class="badge">{{ me.role }}</span>

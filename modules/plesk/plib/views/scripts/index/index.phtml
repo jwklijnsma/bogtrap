@@ -1,0 +1,12 @@
+<?php echo $this->renderTabs($this->tabs); ?>
+<?php echo Modules_Bogtrap_Page::style(); ?>
+<div class="bogtrap">
+<?php if (!$this->status): ?>
+  <p class="note bad"><?php echo Modules_Bogtrap_Page::e($this->problem); ?></p>
+<?php else: ?>
+  <?php if (!$this->policy['block']): ?><p class="note">Bogtrap only watches: caught visitors are not blocked.</p><?php endif; ?>
+  <?php echo Modules_Bogtrap_Page::numbers($this->status); ?>
+  <section><?php echo Modules_Bogtrap_Page::visitors($this->visitors); ?></section>
+  <section><?php echo $this->form; ?></section>
+<?php endif; ?>
+</div>

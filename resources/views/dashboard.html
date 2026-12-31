@@ -7,7 +7,7 @@
 {% elif status.unknown %}
 <div class="flash warn">{{ status.unknown }} of {{ status.checks }} checks came without the visitor's address, and those visitors cannot be blocked. <a href="/connect">Look at the proxy</a></div>
 {% endif %}
-{% if not setting.block %}<div class="flash warn">Tarpit only watches: caught visitors are not blocked. {% if can_edit %}<a href="/settings">Change this</a>{% endif %}</div>{% endif %}
+{% if not setting.block %}<div class="flash warn">Bogtrap only watches: caught visitors are not blocked. {% if can_edit %}<a href="/settings">Change this</a>{% endif %}</div>{% endif %}
 <div class="grid">
   <div class="card"><div class="muted">Blocked now</div><div class="stat">{{ status.blocked }}</div></div>
   <div class="card"><div class="muted">Caught</div><div class="stat">{{ status.caught }}</div></div>

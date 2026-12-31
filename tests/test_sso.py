@@ -2,7 +2,7 @@
 
     cargo build && python3 tests/test_sso.py
 
-Only the standard library is needed. TP_PANEL_BINARY overrides the program to test.
+Only the standard library is needed. BT_PANEL_BINARY overrides the program to test.
 """
 
 import base64
@@ -22,7 +22,7 @@ import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BINARY = os.environ.get("TP_PANEL_BINARY", os.path.join(ROOT, "target/debug/tarpit"))
+BINARY = os.environ.get("BT_PANEL_BINARY", os.path.join(ROOT, "target/debug/bogtrap"))
 
 
 def free_port():
@@ -61,7 +61,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
             self.answer(200, {"issuer": ISSUER, "authorization_endpoint": BASE + "/authorize",
                               "token_endpoint": BASE + "/token", "userinfo_endpoint": BASE + "/userinfo"})
         elif url.path == "/authorize":
-            wanted = {"client_id": "tarpit", "response_type": "code", "code_challenge_method": "S256",
+            wanted = {"client_id": "bogtrap", "response_type": "code", "code_challenge_method": "S256",
                       "redirect_uri": PANEL + "/auth/callback"}
             Provider.problems += [f"{k}={query.get(k)}" for k, v in wanted.items() if query.get(k) != v]
             code = os.urandom(8).hex()
@@ -78,7 +78,7 @@ class Provider(http.server.BaseHTTPRequestHandler):
         challenge = b64(hashlib.sha256(form.get("code_verifier", "").encode()).digest())
         if form.get("client_secret") != "s3cret" or Provider.codes.pop(form.get("code"), None) != challenge:
             return self.answer(400, {"error": "invalid_grant"})
-        claims = {"iss": ISSUER, "aud": "tarpit", "sub": Provider.user["sub"],
+        claims = {"iss": ISSUER, "aud": "bogtrap", "sub": Provider.user["sub"],
                   "exp": int(time.time()) + 300, **Provider.token}
         token = ".".join([b64(b'{"alg":"none"}'), b64(json.dumps(claims).encode()), ""])
         self.answer(200, {"access_token": "at", "token_type": "Bearer", "expires_in": 300, "id_token": token})
@@ -93,12 +93,12 @@ class SingleSignOn(unittest.TestCase):
             "APP_KEY": "base64:" + base64.b64encode(os.urandom(32)).decode(), "SERVER_HOST": "127.0.0.1",
             "SERVER_PORT": PANEL.rsplit(":", 1)[1], "DB_CONNECTION": "sqlite", "SESSION_DRIVER": "database",
             "DATABASE_URL": f"sqlite://{cls.dir.name}/db.sqlite?mode=rwc", "CACHE_STORE": "database",
-            "TP_GATE_TOKEN": "test-token-0123456789abcdef", "TP_GATE_URL": "http://127.0.0.1:9",
-            "TP_REQUIRE_2FA": "true", "TP_OIDC_ISSUER": ISSUER, "TP_OIDC_CLIENT_ID": "tarpit",
-            "TP_OIDC_CLIENT_SECRET": "s3cret", "TP_OIDC_ADMIN_GROUPS": "admins", "TP_OIDC_ALLOWED_GROUPS": "admins",
-            "TP_OIDC_LINK_BY_EMAIL": "true", "TP_ADMIN_PASSWORD": "correct-horse-battery",
+            "BT_GATE_TOKEN": "test-token-0123456789abcdef", "BT_GATE_URL": "http://127.0.0.1:9",
+            "BT_REQUIRE_2FA": "true", "BT_OIDC_ISSUER": ISSUER, "BT_OIDC_CLIENT_ID": "bogtrap",
+            "BT_OIDC_CLIENT_SECRET": "s3cret", "BT_OIDC_ADMIN_GROUPS": "admins", "BT_OIDC_ALLOWED_GROUPS": "admins",
+            "BT_OIDC_LINK_BY_EMAIL": "true", "BT_ADMIN_PASSWORD": "correct-horse-battery",
         }
-        for command in (["migrate", "--force"], ["tarpit:user", "admin@example.com"]):
+        for command in (["migrate", "--force"], ["bogtrap:user", "admin@example.com"]):
             subprocess.run([BINARY, *command], cwd=ROOT, env=cls.env, check=True, capture_output=True)
         cls.log = open(os.path.join(cls.dir.name, "log"), "w+")
         cls.panel = subprocess.Popen([BINARY], cwd=ROOT, env=cls.env, stdout=cls.log, stderr=cls.log)

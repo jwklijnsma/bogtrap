@@ -73,7 +73,7 @@ async fn disabling_an_account_ends_its_session(app: Application) -> laravel::Res
 }
 
 fn strict() -> Application {
-    app::testing::configure().with_env("TP_REQUIRE_2FA", "true").create()
+    app::testing::configure().with_env("BT_REQUIRE_2FA", "true").create()
 }
 
 #[laravel::test(app = strict)]

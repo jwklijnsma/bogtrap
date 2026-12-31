@@ -3,7 +3,7 @@ use laravel::context;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 
-use crate::config::tarpit::settings;
+use crate::config::bogtrap::settings;
 use crate::http::handlers::{account, auth, sso};
 use crate::models::{Role, User};
 

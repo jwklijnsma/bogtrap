@@ -1,8 +1,8 @@
+use bogtrap_gate::net;
+use bogtrap_gate::policy::Policy;
 use laravel::crypt::Encrypted;
 use laravel::model::{create, model};
 use laravel::time::Timestamp;
-use tarpit_gate::net;
-use tarpit_gate::policy::Policy;
 
 /// The one row with what the gate has to do. The gate has a copy, so it works without the panel.
 #[model]

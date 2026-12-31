@@ -21,21 +21,29 @@ fits your site, and change it in the proxy, robots.txt and the link as well.
 
 Everything depends on it. The gate reads the last address in `X-Forwarded-For`, which is the one
 your proxy adds; what a visitor puts in front is ignored. It only does so for a request from a private address
-(`TP_TRUSTED_PROXIES`).
+(`BT_TRUSTED_PROXIES`).
 
-With a CDN in front of your proxy, set `TP_PROXY_HOPS=2`. When a check comes without an address,
+With a CDN in front of your proxy, set `BT_PROXY_HOPS=2`. When a check comes without an address,
 nobody is blocked and the GUI warns you.
 
-## When the gate is down
+## With a module, or without
 
-Traefik, nginx and Caddy refuse a request when they get no answer to the check, so your site is
-down too. Run the gate next to the proxy, and watch `/healthz` on port 7001.
+The lines in the GUI use what the proxies have themselves. There are also [modules](../modules/index.md)
+for nginx, Apache and Traefik, and plugins for DirectAdmin and Plesk.
+
+| | Built in | Module |
+|---|---|---|
+| Something to install | no | yes |
+| Gate is down | your site is down too | your site stays up, nobody is checked |
+| Link to the decoys | you put it in your HTML | in a header, on every page |
+
+Without a module, run the gate next to the proxy and watch `/healthz` on port 7001.
 
 ## A firewall
 
 `http://<gate>:7001/blocklist.txt` has one blocked address or network per line. Use any user name,
-and `TP_GATE_TOKEN` as password.
+and `BT_GATE_TOKEN` as password.
 
 ```bash
-curl -fsS -u "firewall:$TP_GATE_TOKEN" http://192.168.1.10:7001/blocklist.txt
+curl -fsS -u "firewall:$BT_GATE_TOKEN" http://192.168.1.10:7001/blocklist.txt
 ```

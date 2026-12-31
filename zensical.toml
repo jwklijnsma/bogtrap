@@ -1,16 +1,16 @@
-# tarpit documentation - built with Zensical (https://zensical.org)
+# bogtrap documentation - built with Zensical (https://zensical.org)
 #   pip install -r requirements-docs.txt
 #   zensical serve            # preview on http://localhost:8000
 #   zensical build --strict   # what CI runs
 
 [project]
-site_name = "Tarpit"
+site_name = "Bogtrap"
 site_description = "Decoys for your website that catch AI attack agents such as ARTEX, keep them busy, and block them"
-site_url = "https://jwklijnsma.github.io/test-app/"
-repo_url = "https://github.com/jwklijnsma/test-app"
-repo_name = "jwklijnsma/test-app"
+site_url = "https://jwklijnsma.github.io/bogtrap/"
+repo_url = "https://github.com/jwklijnsma/bogtrap"
+repo_name = "jwklijnsma/bogtrap"
 edit_uri = "edit/main/docs/"
-copyright = "tarpit - MIT licensed"
+copyright = "bogtrap - MIT licensed"
 
 nav = [
   { "Home" = "index.md" },
@@ -26,6 +26,14 @@ nav = [
     { "Traps and points" = "guide/traps.md" },
     { "Test it" = "guide/test.md" },
     { "Single sign-on" = "guide/sso.md" },
+  ] },
+  { "Modules" = [
+    { "Overview" = "modules/index.md" },
+    { "nginx" = "modules/nginx.md" },
+    { "Apache" = "modules/apache.md" },
+    { "Traefik" = "modules/traefik.md" },
+    { "DirectAdmin" = "modules/directadmin.md" },
+    { "Plesk" = "modules/plesk.md" },
   ] },
   { "Security" = "security.md" },
   { "Reference" = [

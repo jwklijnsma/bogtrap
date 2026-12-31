@@ -1,8 +1,8 @@
-//! tarpit-gate: decoys for AI attack agents, and the check that keeps caught ones out.
+//! bogtrap-gate: decoys for AI attack agents, and the check that keeps caught ones out.
 
 use std::{io::IsTerminal, io::Read, io::Write, net::SocketAddr, process::ExitCode, time::Duration};
 
-use tarpit_gate::{VERSION, admin, config, state, traps};
+use bogtrap_gate::{VERSION, admin, config, state, traps};
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
@@ -18,7 +18,7 @@ fn main() -> ExitCode {
         }
         None => {}
     }
-    let filter = tracing_subscriber::EnvFilter::try_from_env("TP_LOG").unwrap_or_else(|_| "info".into());
+    let filter = tracing_subscriber::EnvFilter::try_from_env("BT_LOG").unwrap_or_else(|_| "info".into());
     tracing_subscriber::fmt()
         .with_ansi(std::io::stderr().is_terminal())
         .with_env_filter(filter)
@@ -34,7 +34,7 @@ fn main() -> ExitCode {
 }
 
 fn healthy() -> bool {
-    let port = std::env::var("TP_LISTEN").ok().and_then(|l| l.parse::<SocketAddr>().ok()).map_or(7000, |a| a.port());
+    let port = std::env::var("BT_LISTEN").ok().and_then(|l| l.parse::<SocketAddr>().ok()).map_or(7000, |a| a.port());
     let check = || -> std::io::Result<bool> {
         let address = SocketAddr::from(([127, 0, 0, 1], port));
         let mut s = std::net::TcpStream::connect_timeout(&address, Duration::from_secs(3))?;

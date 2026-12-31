@@ -1,11 +1,11 @@
 apiVersion: v2
-name: tarpit
+name: bogtrap
 description: Decoys that catch and block AI attack agents, with a web GUI
 type: application
 version: 0.1.0
 appVersion: "latest"
-home: https://jwklijnsma.github.io/test-app/
+home: https://jwklijnsma.github.io/bogtrap/
 sources:
-  - https://github.com/jwklijnsma/test-app
-keywords: [security, honeypot, tarpit, deception, ai-agents]
+  - https://github.com/jwklijnsma/bogtrap
+keywords: [security, honeypot, bogtrap, deception, ai-agents]
 kubeVersion: ">=1.26.0-0"

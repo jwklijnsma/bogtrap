@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Two images from one build:
-#   --target gate    tarpit-gate: the decoys and the check
-#   --target panel   tarpit: the web GUI (Laravel for Rust)
+#   --target gate    bogtrap-gate: the decoys and the check
+#   --target panel   bogtrap: the web GUI (Laravel for Rust)
 # arm64 is cross-compiled on the build machine, which is many times faster than emulation.
 
 FROM --platform=$BUILDPLATFORM rust:1-bookworm AS build
@@ -41,30 +41,30 @@ ARG APP_VERSION=dev
 RUN find src gate/src database build.rs -type f -exec touch {} + \
  && APP_VERSION="$APP_VERSION" cargo build --release --locked --workspace --target "$(cat /target)" \
  && mkdir -p /out/data \
- && cp "target/$(cat /target)/release/tarpit" "target/$(cat /target)/release/tarpit-gate" /out/
+ && cp "target/$(cat /target)/release/bogtrap" "target/$(cat /target)/release/bogtrap-gate" /out/
 
 
 FROM gcr.io/distroless/cc-debian12:nonroot AS gate
 ARG APP_VERSION=dev
-LABEL org.opencontainers.image.title="tarpit-gate" \
+LABEL org.opencontainers.image.title="bogtrap-gate" \
       org.opencontainers.image.description="Decoys for AI attack agents, and the check that keeps caught ones out" \
-      org.opencontainers.image.source="https://github.com/jwklijnsma/test-app" \
+      org.opencontainers.image.source="https://github.com/jwklijnsma/bogtrap" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${APP_VERSION}"
 COPY --from=build --chown=65532:65532 /out/data /data
-COPY --from=build /out/tarpit-gate /usr/local/bin/tarpit-gate
+COPY --from=build /out/bogtrap-gate /usr/local/bin/bogtrap-gate
 USER 65532:65532
 VOLUME ["/data"]
 EXPOSE 7000 7001
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/usr/local/bin/tarpit-gate", "healthcheck"]
-ENTRYPOINT ["/usr/local/bin/tarpit-gate"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD ["/usr/local/bin/bogtrap-gate", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/bogtrap-gate"]
 
 
 FROM debian:bookworm-slim AS panel
 ARG APP_VERSION=dev
-LABEL org.opencontainers.image.title="tarpit" \
-      org.opencontainers.image.description="Web GUI of tarpit, decoys that catch and block AI attack agents" \
-      org.opencontainers.image.source="https://github.com/jwklijnsma/test-app" \
+LABEL org.opencontainers.image.title="bogtrap" \
+      org.opencontainers.image.description="Web GUI of bogtrap, decoys that catch and block AI attack agents" \
+      org.opencontainers.image.source="https://github.com/jwklijnsma/bogtrap" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${APP_VERSION}"
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
@@ -72,13 +72,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /app
 COPY public public
 COPY resources/views resources/views
-COPY --from=build /out/tarpit /usr/local/bin/tarpit
-COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/tarpit-entrypoint
+COPY --from=build /out/bogtrap /usr/local/bin/bogtrap
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/bogtrap-entrypoint
 COPY --from=build --chown=65532:65532 /out/data /data
 
 # Everything the application writes goes to /data (database, app key), so the image itself can
 # be mounted read-only.
-ENV APP_NAME=Tarpit \
+ENV APP_NAME=Bogtrap \
     APP_ENV=production \
     APP_DEBUG=false \
     DB_CONNECTION=sqlite \
@@ -91,6 +91,6 @@ ENV APP_NAME=Tarpit \
 USER 65532:65532
 VOLUME ["/data"]
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["tarpit-entrypoint", "healthcheck"]
-ENTRYPOINT ["tarpit-entrypoint"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["bogtrap-entrypoint", "healthcheck"]
+ENTRYPOINT ["bogtrap-entrypoint"]
 CMD ["serve"]

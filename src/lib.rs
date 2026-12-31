@@ -1,4 +1,4 @@
-//! The web GUI of tarpit, built with Laravel for Rust.
+//! The web GUI of bogtrap, built with Laravel for Rust.
 
 mod app;
 pub mod config;

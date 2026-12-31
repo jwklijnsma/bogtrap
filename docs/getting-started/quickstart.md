@@ -1,19 +1,19 @@
 # Quick start
 
-You need Docker with Compose. The examples use `192.168.1.10` for the machine that runs Tarpit.
+You need Docker with Compose. The examples use `192.168.1.10` for the machine that runs Bogtrap.
 
 ## 1. Start it
 
 ```bash
-git clone https://github.com/jwklijnsma/test-app.git && cd test-app
+git clone https://github.com/jwklijnsma/bogtrap.git && cd bogtrap
 cp deploy/.env.example deploy/.env
 ```
 
 Fill in `deploy/.env`:
 
-- `TP_PANEL_URL`: the address of this machine, with port 8080.
-- `TP_ADMIN_PASSWORD`: at least 12 characters.
-- `TP_GATE_TOKEN`: the output of `openssl rand -hex 32`.
+- `BT_PANEL_URL`: the address of this machine, with port 8080.
+- `BT_ADMIN_PASSWORD`: at least 12 characters.
+- `BT_GATE_TOKEN`: the output of `openssl rand -hex 32`.
 
 ```bash
 docker compose -f deploy/docker-compose.yml up -d
@@ -22,7 +22,7 @@ docker compose -f deploy/docker-compose.yml up -d
 Open `http://192.168.1.10:8080` and sign in.
 
 !!! note "Error 400?"
-    The GUI only answers to the host name in `TP_PANEL_URL`. Open exactly that address.
+    The GUI only answers to the host name in `BT_PANEL_URL`. Open exactly that address.
 
 ## 2. Walk into a trap
 

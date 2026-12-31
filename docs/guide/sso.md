@@ -8,22 +8,22 @@ provider is down.
 
 Make a confidential client (authentik: *OAuth2/OpenID provider* and an application) with
 
-- redirect URI `https://tarpit.example.net/auth/callback`, on the address in `APP_URL`;
+- redirect URI `https://bogtrap.example.net/auth/callback`, on the address in `APP_URL`;
 - the scopes `openid`, `profile` and `email`;
 - a `groups` claim, if you want groups to decide who may do what. authentik has it by default. In
   Keycloak, add a *Group Membership* mapper named `groups` to the client.
 
-## 2. In Tarpit
+## 2. In Bogtrap
 
 | Variable | What |
 |---|---|
-| `TP_OIDC_ISSUER` | For authentik: `https://auth.example.net/application/o/tarpit/`. For Keycloak: `https://auth.example.net/realms/<realm>` |
-| `TP_OIDC_CLIENT_ID`, `TP_OIDC_CLIENT_SECRET` | Of the client you made |
-| `TP_OIDC_NAME` | The name on the button |
-| `TP_OIDC_ALLOWED_GROUPS` | Groups that may sign in, comma separated. Empty: everybody the provider lets through |
-| `TP_OIDC_OPERATOR_GROUPS` | Groups that become operator |
-| `TP_OIDC_ADMIN_GROUPS` | Groups that become administrator |
-| `TP_OIDC_LINK_BY_EMAIL` | See [below](#people-who-have-an-account-already). Default `false` |
+| `BT_OIDC_ISSUER` | For authentik: `https://auth.example.net/application/o/bogtrap/`. For Keycloak: `https://auth.example.net/realms/<realm>` |
+| `BT_OIDC_CLIENT_ID`, `BT_OIDC_CLIENT_SECRET` | Of the client you made |
+| `BT_OIDC_NAME` | The name on the button |
+| `BT_OIDC_ALLOWED_GROUPS` | Groups that may sign in, comma separated. Empty: everybody the provider lets through |
+| `BT_OIDC_OPERATOR_GROUPS` | Groups that become operator |
+| `BT_OIDC_ADMIN_GROUPS` | Groups that become administrator |
+| `BT_OIDC_LINK_BY_EMAIL` | See [below](#people-who-have-an-account-already). Default `false` |
 
 It is on as soon as the first three are set. In the Helm chart the same settings are under `sso`.
 
@@ -44,10 +44,10 @@ address is no problem.
 
 Some providers do not say so; authentik calls every address unverified since version 2025.10. Then
 the sign-in is refused, because somebody could enter the address of your administrator in their own
-profile. Set `TP_OIDC_LINK_BY_EMAIL=true` to link anyway, **only if** the people who can sign in
+profile. Set `BT_OIDC_LINK_BY_EMAIL=true` to link anyway, **only if** the people who can sign in
 cannot change their address themselves, or are all administrators here.
 
 ## Two-factor authentication
 
-Signing in at the provider does not ask for a code here, also with `TP_REQUIRE_2FA=true`: set that
+Signing in at the provider does not ask for a code here, also with `BT_REQUIRE_2FA=true`: set that
 up at the provider. Signing in with a password still does.

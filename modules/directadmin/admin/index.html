@@ -1,0 +1,117 @@
+#!/usr/local/bin/php -n
+<?php
+// DirectAdmin runs this as the admin who is signed in, and passes the request in the environment.
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+set_exception_handler(function ($x) {
+    echo '<p>Something went wrong: ', htmlspecialchars($x->getMessage()), '</p>';
+    exit(1);
+});
+$lib = getenv('BOGTRAP_LIB') ?: dirname(__DIR__) . '/lib';
+require $lib . '/Gate.php';
+require $lib . '/Page.php';
+
+const URL = '/CMD_PLUGINS_ADMIN/bogtrap/index.html';
+$e = ['Modules_Bogtrap_Page', 'e'];
+$post = [];
+if (getenv('REQUEST_METHOD') === 'POST') {
+    parse_str((string) getenv('POST'), $post);
+}
+
+// Another website must not be able to send these forms with the session of the admin.
+$tokenFile = getenv('BOGTRAP_TOKEN_FILE') ?: '/etc/bogtrap/panel.token';
+$secret = is_readable($tokenFile) ? trim((string) file_get_contents($tokenFile)) : '';
+$csrf = hash_hmac('sha256', 'form|' . getenv('USERNAME') . '|' . getenv('SESSION_ID'), $secret);
+
+$message = '';
+$wrong = '';
+echo Modules_Bogtrap_Page::style(), '<div class="bogtrap">';
+try {
+    $gate = new Modules_Bogtrap_Gate($tokenFile, getenv('BOGTRAP_URL') ?: 'http://127.0.0.1:7001');
+    if ($post) {
+        try {
+            if (!isset($post['csrf']) || !is_string($post['csrf']) || !hash_equals($csrf, $post['csrf'])) {
+                throw new RuntimeException('This form is too old. Please try again.');
+            }
+            $address = isset($post['address']) && is_string($post['address']) ? trim($post['address']) : '';
+            switch (isset($post['do']) ? $post['do'] : '') {
+                case 'block':
+                    $gate->block($address, 24, 'DirectAdmin');
+                    $message = "$address is blocked for 24 hours.";
+                    break;
+                case 'release':
+                    $gate->release($address);
+                    $message = "$address may come in again.";
+                    break;
+                case 'allow':
+                    $gate->allow($address);
+                    $message = "$address is never blocked from now on.";
+                    break;
+                case 'settings':
+                    $gate->savePolicy(Modules_Bogtrap_Page::changes($post));
+                    $message = 'Saved. A new path is in use as soon as Apache has reloaded.';
+                    break;
+            }
+        } catch (RuntimeException $x) {
+            $wrong = $x->getMessage();
+        }
+    }
+    $status = $gate->status();
+    $policy = $gate->policy();
+    $visitors = $gate->visitors();
+} catch (RuntimeException $x) {
+    echo '<p class="note bad">', $e($x->getMessage()), '</p>',
+        '<p>If the installation is not finished, run this as root:</p>',
+        '<pre>/usr/local/directadmin/plugins/bogtrap/host/setup.sh --panel directadmin</pre></div>';
+    exit;
+}
+
+$form = function ($do, $address, $label) use ($csrf, $e) {
+    return '<form class="inline" method="post" action="' . URL . '"><input type="hidden" name="csrf" value="' . $csrf
+        . '"><input type="hidden" name="do" value="' . $do . '"><input type="hidden" name="address" value="' . $e($address)
+        . '"><button type="submit">' . $label . '</button></form> ';
+};
+$buttons = function ($v) use ($form) {
+    return $form('release', $v['address'], $v['blocked'] ? 'Unblock' : 'Forget') . $form('allow', $v['address'], 'Never block');
+};
+$checked = function ($on) {
+    return $on ? ' checked' : '';
+};
+?>
+<h1>Bogtrap</h1>
+<?php if ($message !== '') { ?><p class="note"><?= $e($message) ?></p><?php } ?>
+<?php if ($wrong !== '') { ?><p class="note bad"><?= $e($wrong) ?></p><?php } ?>
+<?php if (!$status['checks']) { ?><p class="note bad">Apache has not asked the gate anything yet. Run the installation again as root: <code>/usr/local/directadmin/plugins/bogtrap/host/setup.sh --panel directadmin</code></p><?php } ?>
+<?php if (!$policy['block']) { ?><p class="note">Bogtrap only watches: caught visitors are not blocked.</p><?php } ?>
+<?= Modules_Bogtrap_Page::numbers($status) ?>
+
+<section>
+  <h2>Visitors</h2>
+  <?= Modules_Bogtrap_Page::visitors(array_slice($visitors, 0, 200), $buttons) ?>
+</section>
+
+<section>
+  <h2>Block an address</h2>
+  <form method="post" action="<?= URL ?>">
+    <input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="do" value="block">
+    <input name="address" placeholder="203.0.113.7" aria-label="IP address" required>
+    <button type="submit">Block for 24 hours</button>
+  </form>
+</section>
+
+<section>
+  <h2>Settings</h2>
+  <form method="post" action="<?= URL ?>">
+    <input type="hidden" name="csrf" value="<?= $csrf ?>"><input type="hidden" name="do" value="settings">
+    <label><input type="checkbox" name="block" value="1"<?= $checked($policy['block']) ?>> <b>Block caught visitors</b> on every website of this server</label>
+    <label>Block for (hours)<br><input type="number" name="block_hours" min="1" max="8760" value="<?= (int) $policy['block_hours'] ?>" required></label>
+    <label>Path of the decoys<br><input name="prefix" value="<?= $e($policy['prefix']) ?>" pattern="[a-z0-9][a-z0-9-]{2,39}" required>
+      <span class="small">Choose your own: attackers can know the default. No website here may use this path.</span></label>
+    <label>Never block, one address or network per line<br><textarea name="allow" rows="4" cols="40"><?= $e(implode("\n", $policy['allow'])) ?></textarea></label>
+    <?php foreach (Modules_Bogtrap_Page::TRAPS as $trap => $text) { ?>
+    <label><input type="checkbox" name="<?= $trap ?>" value="1"<?= $checked($policy[$trap]) ?>> <b><?= $e($text[0]) ?></b> <?= $e($text[1]) ?></label>
+    <?php } ?>
+    <button type="submit">Save</button>
+  </form>
+</section>
+</div>

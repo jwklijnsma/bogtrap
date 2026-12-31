@@ -7,6 +7,6 @@ fn database(env: &Env) -> Database {
     let mut database = Database::from_env(env);
     let sqlite = "sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal&synchronous=normal&busy_timeout=5000";
     database.add_connection("sqlite", ConnectionConfig::new(sqlite)).apply_env(env);
-    database.add_connection("postgres", ConnectionConfig::new("postgres://postgres@127.0.0.1/tarpit")).apply_env(env);
+    database.add_connection("postgres", ConnectionConfig::new("postgres://postgres@127.0.0.1/bogtrap")).apply_env(env);
     database
 }

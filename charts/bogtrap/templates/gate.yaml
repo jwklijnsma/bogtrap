@@ -1,38 +1,38 @@
-{{- $name := printf "%s-gate" (include "tp.name" .) }}
+{{- $name := printf "%s-gate" (include "bt.name" .) }}
 {{- $g := .Values.gate }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: {{ $name }}
-  labels: {{- include "tp.labels" . | nindent 4 }}
+  labels: {{- include "bt.labels" . | nindent 4 }}
     app.kubernetes.io/component: gate
 spec:
   replicas: 1               # it remembers who is caught
   strategy: { type: Recreate }
   selector:
-    matchLabels: {{- include "tp.selector" . | nindent 6 }}
+    matchLabels: {{- include "bt.selector" . | nindent 6 }}
       app.kubernetes.io/component: gate
   template:
     metadata:
-      labels: {{- include "tp.selector" . | nindent 8 }}
+      labels: {{- include "bt.selector" . | nindent 8 }}
         app.kubernetes.io/component: gate
     spec:
       automountServiceAccountToken: false
-      securityContext: {{- include "tp.podSecurity" . | nindent 8 }}
-      {{- include "tp.placement" . | nindent 6 }}
+      securityContext: {{- include "bt.podSecurity" . | nindent 8 }}
+      {{- include "bt.placement" . | nindent 6 }}
       containers:
         - name: gate
           image: "{{ $g.image.repository }}:{{ default .Chart.AppVersion $g.image.tag }}"
           imagePullPolicy: {{ $g.image.pullPolicy }}
           env:
-            - name: TP_GATE_TOKEN
-              valueFrom: { secretKeyRef: { name: {{ include "tp.secret" . }}, key: gate-token } }
-            - name: TP_PROXY_HOPS
+            - name: BT_GATE_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ include "bt.secret" . }}, key: gate-token } }
+            - name: BT_PROXY_HOPS
               value: {{ $g.proxyHops | quote }}
-            - name: TP_MAX_HELD
+            - name: BT_MAX_HELD
               value: {{ $g.maxHeld | quote }}
             {{- with $g.trustedProxies }}
-            - name: TP_TRUSTED_PROXIES
+            - name: BT_TRUSTED_PROXIES
               value: {{ join "," . | quote }}
             {{- end }}
           ports:
@@ -44,7 +44,7 @@ spec:
           livenessProbe:
             httpGet: { path: /healthz, port: http }
             periodSeconds: 20
-          securityContext: {{- include "tp.containerSecurity" . | nindent 12 }}
+          securityContext: {{- include "bt.containerSecurity" . | nindent 12 }}
           resources: {{- toYaml $g.resources | nindent 12 }}
           volumeMounts:
             - { name: data, mountPath: /data }
@@ -57,7 +57,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ $name }}
-  labels: {{- include "tp.labels" . | nindent 4 }}
+  labels: {{- include "bt.labels" . | nindent 4 }}
   {{- with $g.service.annotations }}
   annotations: {{- toYaml . | nindent 4 }}
   {{- end }}
@@ -66,7 +66,7 @@ spec:
   {{- with $g.service.loadBalancerIP }}
   loadBalancerIP: {{ . | quote }}
   {{- end }}
-  selector: {{- include "tp.selector" . | nindent 4 }}
+  selector: {{- include "bt.selector" . | nindent 4 }}
     app.kubernetes.io/component: gate
   ports:
     - { name: http, port: {{ $g.service.port }}, targetPort: http }
@@ -76,11 +76,11 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ $name }}-admin
-  labels: {{- include "tp.labels" . | nindent 4 }}
+  labels: {{- include "bt.labels" . | nindent 4 }}
     app.kubernetes.io/component: gate-admin
 spec:
   type: ClusterIP
-  selector: {{- include "tp.selector" . | nindent 4 }}
+  selector: {{- include "bt.selector" . | nindent 4 }}
     app.kubernetes.io/component: gate
   ports:
     - { name: admin, port: 7001, targetPort: admin }
@@ -90,7 +90,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ $name }}
-  labels: {{- include "tp.labels" . | nindent 4 }}
+  labels: {{- include "bt.labels" . | nindent 4 }}
   annotations:
     helm.sh/resource-policy: keep
 spec:
@@ -104,7 +104,7 @@ spec:
 {{- end }}
 {{- if $g.ingress.enabled }}
 ---
-{{ include "tp.ingress" (dict "root" . "name" $name "ingress" $g.ingress) }}
+{{ include "bt.ingress" (dict "root" . "name" $name "ingress" $g.ingress) }}
 {{- end }}
 {{- if .Values.networkPolicy.enabled }}
 ---
@@ -112,10 +112,10 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ $name }}
-  labels: {{- include "tp.labels" . | nindent 4 }}
+  labels: {{- include "bt.labels" . | nindent 4 }}
 spec:
   podSelector:
-    matchLabels: {{- include "tp.selector" . | nindent 6 }}
+    matchLabels: {{- include "bt.selector" . | nindent 6 }}
       app.kubernetes.io/component: gate
   policyTypes: [Ingress]
   ingress:
@@ -123,7 +123,7 @@ spec:
         - { port: 7000, protocol: TCP }
     - from:
         - podSelector:
-            matchLabels: {{- include "tp.selector" . | nindent 14 }}
+            matchLabels: {{- include "bt.selector" . | nindent 14 }}
               app.kubernetes.io/component: panel
         - namespaceSelector:
             matchLabels:
@@ -142,13 +142,13 @@ apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
   name: {{ $name }}
-  labels: {{- include "tp.labels" . | nindent 4 }}
+  labels: {{- include "bt.labels" . | nindent 4 }}
     {{- with .Values.metrics.serviceMonitor.labels }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
 spec:
   selector:
-    matchLabels: {{- include "tp.selector" . | nindent 6 }}
+    matchLabels: {{- include "bt.selector" . | nindent 6 }}
       app.kubernetes.io/component: gate-admin
   endpoints:
     - port: admin

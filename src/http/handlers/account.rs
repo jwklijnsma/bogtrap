@@ -3,7 +3,7 @@ use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::view::View;
 
-use crate::config::tarpit::settings;
+use crate::config::bogtrap::settings;
 use crate::models::{AuditLog, User};
 
 pub async fn show(

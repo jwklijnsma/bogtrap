@@ -15,24 +15,24 @@
   <h3>Traefik</h3>
   {{ code("traefik", 'http:
   middlewares:
-    tarpit:
+    bogtrap:
       forwardAuth:
         address: "http://gate:7001/check"
   routers:
     decoys:
       rule: "Host(`shop.example.net`) && (PathPrefix(`/' ~ prefix ~ '`) || PathPrefix(`/.env`))"
       priority: 1000
-      service: tarpit
+      service: bogtrap
     shop:                       # your own router
       rule: "Host(`shop.example.net`)"
-      middlewares: [tarpit]
+      middlewares: [bogtrap]
       service: shop
   services:
-    tarpit:
+    bogtrap:
       loadBalancer:
         servers: [{ url: "http://gate:7000" }]') }}
   <h3>nginx</h3>
-  {{ code("nginx", 'location = /_tarpit {
+  {{ code("nginx", 'location = /_bogtrap {
     internal;
     proxy_pass http://gate:7001/check;
     proxy_pass_request_body off;
@@ -49,7 +49,7 @@ location ~ ^/(' ~ prefix ~ '(/|$)|\\.env) {
     proxy_set_header X-Forwarded-For $remote_addr;
 }
 location / {
-    auth_request /_tarpit;
+    auth_request /_bogtrap;
     # ... what was here already
 }') }}
   <h3>Caddy</h3>
@@ -80,7 +80,11 @@ Disallow: /" ~ prefix ~ "/") }}
   {{ code("link", '<a href="/' ~ prefix ~ '/" rel="nofollow" tabindex="-1" aria-hidden="true" hidden>archive</a>') }}
 </div>
 <div class="card">
+  <h2>Modules</h2>
+  <p>There are modules for nginx, Apache and Traefik, and plugins for DirectAdmin and Plesk. With them your site stays up when the gate is down. <a href="https://github.com/jwklijnsma/bogtrap/tree/main/docs/modules">How to install them</a></p>
+</div>
+<div class="card">
   <h2>A firewall instead, or as well</h2>
-  <p>The gate has a list of blocked addresses at <code>http://gate:7001/blocklist.txt</code>, one per line. Use any user name, with <code>TP_GATE_TOKEN</code> as the password.</p>
+  <p>The gate has a list of blocked addresses at <code>http://gate:7001/blocklist.txt</code>, one per line. Use any user name, with <code>BT_GATE_TOKEN</code> as the password.</p>
 </div>
 {% endblock %}

@@ -5,7 +5,7 @@
 Please do not open a public issue for a security problem.
 
 Report it privately through GitHub: **Security → Report a vulnerability**
-(<https://github.com/jwklijnsma/test-app/security/advisories/new>).
+(<https://github.com/jwklijnsma/bogtrap/security/advisories/new>).
 
 Include what you found, how to reproduce it and which version or commit you tested.
 You can expect a first reply within a few days. A fix is released as soon as it is ready

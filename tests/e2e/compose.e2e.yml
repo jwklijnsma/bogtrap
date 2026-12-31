@@ -6,6 +6,17 @@ services:
     command: [--entrypoints.web.address=:80, --providers.file.filename=/etc/traefik/dynamic.yml]
     volumes: ["../tests/e2e/traefik.yml:/etc/traefik/dynamic.yml:ro"]
     networks: { default: { ipv4_address: 172.30.77.2 } }
+  # The same site with the plugin instead of forwardAuth.
+  proxy-plugin:
+    image: traefik:v3
+    command:
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --experimental.localplugins.bogtrap.modulename=github.com/jwklijnsma/bogtrap/modules/traefik
+    volumes:
+      - ../tests/e2e/traefik-plugin.yml:/etc/traefik/dynamic.yml:ro
+      - ../modules/traefik:/plugins-local/src/github.com/jwklijnsma/bogtrap/modules/traefik:ro
+    networks: { default: { ipv4_address: 172.30.77.3 } }
   shop:
     image: traefik/whoami:latest
 networks:

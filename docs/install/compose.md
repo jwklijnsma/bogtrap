@@ -11,7 +11,7 @@ Follow the [quick start](../getting-started/quickstart.md); this page has what m
 | 8080 | The GUI | You |
 
 7000 and 7001 are only open on the machine itself. With the proxy on another machine, set
-`TP_DECOY_BIND` and `TP_CHECK_BIND` to the private address of this one.
+`BT_DECOY_BIND` and `BT_CHECK_BIND` to the private address of this one.
 
 !!! warning "Keep port 7001 off the internet"
     The check and the metrics ask for no password, because a proxy cannot give one.

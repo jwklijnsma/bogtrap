@@ -1,8 +1,8 @@
+use bogtrap_gate::net;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use laravel::view::View;
-use tarpit_gate::net;
 
 use crate::models::{AuditLog, Setting};
 use crate::services::gate;

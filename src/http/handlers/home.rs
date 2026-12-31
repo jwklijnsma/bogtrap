@@ -1,7 +1,7 @@
 use laravel::auth::Auth;
 use laravel::prelude::*;
 
-use crate::config::tarpit::settings;
+use crate::config::bogtrap::settings;
 use crate::http::handlers::{auth as sign_in, dashboard};
 use crate::models::User;
 

@@ -1,10 +1,10 @@
+use bogtrap_gate::admin::Block;
+use bogtrap_gate::net;
+use bogtrap_gate::traps::parse_address;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use laravel::view::View;
-use tarpit_gate::admin::Block;
-use tarpit_gate::net;
-use tarpit_gate::traps::parse_address;
 
 use crate::models::{AuditLog, Setting};
 use crate::services::gate;

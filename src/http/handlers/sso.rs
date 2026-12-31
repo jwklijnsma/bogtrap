@@ -3,7 +3,7 @@ use laravel::auth::social;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
-use crate::config::tarpit::settings;
+use crate::config::bogtrap::settings;
 use crate::http::handlers::auth as sign_in;
 use crate::models::{AuditLog, Role, User};
 use crate::services::sso::{self, Access};
