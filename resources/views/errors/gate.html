@@ -1,0 +1,5 @@
+{% extends "layouts.app" %}
+{% block title %}The gate{% endblock %}
+{% block content %}
+<div class="card"><p>{{ message }}</p><p class="muted">What was set last still applies: the gate works without this panel.</p><a class="btn" href="{{ path }}">Try again</a></div>
+{% endblock %}

@@ -1,0 +1,23 @@
+# What the page "Connect your site" shows, for the test.
+http:
+  middlewares:
+    tarpit:
+      forwardAuth:
+        address: "http://gate:7001/check"
+  routers:
+    decoys:
+      rule: "PathPrefix(`/ops-archive`) || PathPrefix(`/.env`)"
+      priority: 1000
+      service: tarpit
+    shop:
+      rule: "PathPrefix(`/`)"
+      priority: 1
+      middlewares: [tarpit]
+      service: shop
+  services:
+    tarpit:
+      loadBalancer:
+        servers: [{url: "http://gate:7000"}]
+    shop:
+      loadBalancer:
+        servers: [{url: "http://shop:80"}]

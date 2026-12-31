@@ -1,0 +1,37 @@
+{% extends "layouts.base" %}
+{% macro item(url, label) %}<a class="side-item{{ " on" if path == url or path is startingwith(url ~ "/") }}" href="{{ url }}">{{ label }}</a>{% endmacro %}
+{% block body %}
+<header class="topbar">
+  <a class="brand" href="/dashboard"><img src="/favicon.svg" alt=""><span>Tarpit</span><span class="mono muted version">{{ version }}</span></a>
+  <div class="spacer"></div>
+  <a href="/account" title="Your account">{{ me.email }}</a>
+  <span class="badge">{{ me.role }}</span>
+  <form method="POST" action="/logout" class="inline">{{ csrf_field() }}<button class="btn small">Sign out</button></form>
+</header>
+<div class="shell">
+  <nav class="sidebar" aria-label="Main">
+    {{ item("/dashboard", "Overview") }}
+    {{ item("/visitors", "Visitors") }}
+    <span class="side-head">Setup</span>
+    {{ item("/connect", "Connect your site") }}
+    {{ item("/traps", "Traps") }}
+    {% if can_edit %}{{ item("/settings", "Settings") }}{% endif %}
+    {% if is_admin %}
+      <span class="side-head">Administration</span>
+      {{ item("/users", "Users") }}
+      {{ item("/audit", "Audit log") }}
+    {% endif %}
+    <span class="side-head">You</span>
+    {{ item("/account", "Account and security") }}
+  </nav>
+  <main class="main">
+    <div class="page-head">
+      <div><h1>{{ self.title() }}</h1>{% block lead %}{% endblock %}</div>
+      <div class="spacer"></div>
+      {% block actions %}{% endblock %}
+    </div>
+    {% include "layouts.messages" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

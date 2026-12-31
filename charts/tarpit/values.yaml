@@ -1,0 +1,99 @@
+# tarpit: the gate (decoys and check) and its web GUI.
+# Walk-through: https://jwklijnsma.github.io/test-app/install/kubernetes/
+
+imagePullSecrets: []
+
+# URL of the web GUI. The GUI only answers to this host name.
+panelUrl: "https://tarpit.example.net"
+
+# First administrator, created on the first start only. Leave the password empty to have one
+# generated (the notes after the installation show how to read it).
+admin:
+  email: "admin@example.com"
+  password: ""
+
+security:
+  require2fa: true          # every user must set up two-factor authentication
+
+# Single sign-on with an OpenID Connect provider such as authentik or Keycloak.
+# Its callback URL is <panelUrl>/auth/callback.
+sso:
+  enabled: false
+  name: "single sign-on"    # on the button: Sign in with ...
+  issuer: ""                # https://auth.example.net/application/o/tarpit/
+  clientId: tarpit
+  clientSecret: ""
+  allowedGroups: []         # empty: everybody the provider lets through
+  operatorGroups: []        # with this one or the next set, groups decide the roles
+  adminGroups: []
+  linkByEmail: false        # see https://jwklijnsma.github.io/test-app/guide/sso/
+
+# Bring your own Secret with the keys app-key, gate-token, admin-password and, when used,
+# database-url (PostgreSQL) and oidc-client-secret instead of the generated one.
+existingSecret: ""
+
+gate:
+  image:
+    repository: ghcr.io/jwklijnsma/tarpit-gate
+    tag: ""                 # defaults to the chart's appVersion
+    pullPolicy: IfNotPresent
+  proxyHops: 1              # proxies that add to X-Forwarded-For; 2 with a CDN in front
+  trustedProxies: []        # empty: all private addresses
+  maxHeld: 256              # slow answers at the same time
+  persistence:
+    size: 1Gi
+    storageClass: ""
+    existingClaim: ""
+  service:
+    type: ClusterIP
+    port: 7000
+    loadBalancerIP: ""
+    annotations: {}
+  ingress:                  # one site, with the decoys under its own name; more in the documentation
+    enabled: false
+    className: ""
+    annotations: {}
+    host: shop.example.net
+    paths: [/ops-archive, /.env]
+    tls: { enabled: true, secretName: "" }
+  resources:
+    requests: { cpu: 25m, memory: 32Mi }
+    limits: { memory: 256Mi }
+
+panel:
+  publicPage: true          # the page that explains Tarpit, for people who are not signed in
+  image:
+    repository: ghcr.io/jwklijnsma/tarpit
+    tag: ""
+    pullPolicy: IfNotPresent
+  database:
+    type: sqlite            # sqlite (on the volume below) or postgres
+    url: ""                 # postgres://user:password@host/tarpit
+  persistence:              # the SQLite database; unused with postgres
+    size: 1Gi
+    storageClass: ""
+    existingClaim: ""
+  service:
+    type: ClusterIP
+    port: 80
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    host: tarpit.example.net
+    tls: { enabled: true, secretName: "" }
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+metrics:
+  serviceMonitor: { enabled: false, labels: {}, interval: 60s }
+
+networkPolicy:
+  enabled: true             # who reaches the check, the metrics and the admin API: the GUI, and
+  proxyNamespaces: [ingress-nginx, traefik]
+  monitoringNamespace: monitoring
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

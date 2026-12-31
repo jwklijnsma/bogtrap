@@ -1,0 +1,50 @@
+/* The page for everybody. From daylight at the top down into the tar. */
+@font-face { font-family: Archivo; src: url(/fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --day: #dfe8e6; --ink: #17130f; --sand: #d79b36; --clay: #a8641f; --peat: #5a3315; --tar: #17130f; --bone: #efe6d6; --pad: clamp(20px, 6vw, 96px); }
+* { box-sizing: border-box; margin: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--tar); color: var(--ink); font: 400 17px/1.55 Archivo, system-ui, sans-serif; }
+a { color: inherit; }
+a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+h1, h2, dt { font-stretch: 125%; font-weight: 800; letter-spacing: -.015em; text-wrap: balance; }
+h2 { font-size: clamp(24px, 3vw, 36px); line-height: 1.15; }
+code { font: 600 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px var(--pad); background: var(--day); }
+.top nav { display: flex; align-items: center; gap: 24px; }
+.top nav a { text-decoration: none; }
+.top nav a:hover { text-decoration: underline; }
+.name { display: flex; align-items: center; gap: 10px; font-weight: 800; font-stretch: 125%; font-size: 20px; text-decoration: none; }
+.top .button { background: var(--ink); color: var(--bone); padding: 8px 16px; border-radius: 6px; }
+
+.hero { background: var(--day); padding: clamp(48px, 9vw, 120px) var(--pad) clamp(56px, 9vw, 120px); }
+.hero h1 { font-size: clamp(38px, 7.4vw, 104px); line-height: .98; max-width: 13ch; }
+.lead { font-size: clamp(18px, 1.7vw, 22px); max-width: 56ch; margin-top: 28px; }
+
+.ground { background: var(--day); }
+.edge { display: block; width: 100%; height: 40px; margin-bottom: -1px; }
+.ground h2 { background: var(--sand); padding: 32px var(--pad) 24px; }
+.layers { list-style: none; padding: 0; }
+.layers li { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 30px var(--pad); }
+.layers p { margin-top: 6px; max-width: 52ch; }
+.layers span { font-weight: 800; font-stretch: 125%; font-size: clamp(18px, 2.4vw, 30px); white-space: nowrap; }
+.l1 { background: var(--sand); }
+.l2 { background: #c47f29; }
+.l3 { background: #6e3f19; color: var(--bone); }
+.l4 { background: #38210f; color: var(--bone); }
+.l2 div { padding-left: 3vw; } .l3 div { padding-left: 6vw; } .l4 div { padding-left: 9vw; }
+.l4 span { color: #f0b34a; }
+
+.tar { background: var(--tar); color: var(--bone); padding: clamp(48px, 7vw, 96px) var(--pad) 0; }
+.traps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px 48px; margin-top: 32px; }
+.traps dt { font-size: 19px; color: #f0b34a; }
+.traps dd { margin-top: 6px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px 48px; margin-top: 24px; }
+footer.tar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-bottom: 40px; font-size: 15px; }
+
+@media (max-width: 720px) {
+  .top nav a:not(.button) { display: none; }
+  .layers li { flex-direction: column; gap: 10px; }
+  .layers li div { padding-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

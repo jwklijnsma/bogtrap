@@ -1,0 +1,46 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Visitors{% endblock %}
+{% block lead %}<p class="muted">Who touched a decoy or came with an attack tool. Ordinary visitors of your site are not recorded.</p>{% endblock %}
+{% block actions %}<form method="GET" action="/visitors" class="actions"><input type="search" class="access" name="q" value="{{ q }}" placeholder="Address, site or reason" aria-label="Filter"><button class="btn">Filter</button></form>{% endblock %}
+{% macro rows(list) %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Address</th><th>Points</th><th>Why</th><th>Site</th><th>Last seen</th><th></th></tr></thead>
+  <tbody>
+  {% for v in list %}
+    <tr>
+      <td class="mono nowrap"><a href="/visitors/{{ v.id }}">{{ v.address }}</a></td>
+      <td>{{ ui.points(v) }}</td>
+      <td><ul class="reasons">{% for r in v.reasons %}<li>{{ r }}</li>{% endfor %}</ul></td>
+      <td class="content">{{ v.host or "-" }}</td>
+      <td class="nowrap">{{ v.last_at|ago }}</td>
+      <td class="right">{{ ui.state(v) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endmacro %}
+{% block content %}
+<div class="card flush">
+  <div class="card-head"><h2>Caught</h2></div>
+  {% if caught %}{{ rows(caught) }}{% else %}<div class="empty">Nobody{{ " found" if q else " was caught yet" }}.</div>{% endif %}
+</div>
+<div class="card flush">
+  <div class="card-head"><h2>Suspicious</h2><span class="muted small">Under 100 points. Forgotten a day after the last request.</span></div>
+  {% if suspects %}{{ rows(suspects) }}{% else %}<div class="empty">Nobody{{ " found" if q }}.</div>{% endif %}
+</div>
+{% if can_edit %}
+<div class="card">
+  <h2>Block an address</h2>
+  <form method="POST" action="/visitors">
+    {{ ui.csrf() }}
+    <div class="row">
+      {{ ui.field("address", "IP address", placeholder="198.51.100.4", required=true) }}
+      {{ ui.field("hours", "Hours", "24", type="number", required=true) }}
+      {{ ui.field("note", "Note", placeholder="Why") }}
+    </div>
+    <button class="btn">Block</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

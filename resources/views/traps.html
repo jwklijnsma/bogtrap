@@ -1,0 +1,23 @@
+{% extends "layouts.app" %}
+{% import "components" as ui %}
+{% block title %}Traps{% endblock %}
+{% block lead %}<p class="muted">Decoys only cost an attacker time. Nothing here runs on the other side or damages it.</p>{% endblock %}
+{% block content %}
+<form method="POST" action="/traps">
+  {{ ui.csrf("PUT") }}
+  <fieldset class="card"{{ " disabled" if not can_edit }}>
+    {{ ui.check("folders", "Endless folders", "A 403 page has an address in its source. It leads to an archive where every folder has more folders, sent slowly.", setting.folders) }}
+    {{ ui.check("secrets", "Decoy .env file", "Contains an API key made for whoever downloads it. Using that key anywhere, also on your real site, is a catch.", setting.secrets) }}
+    {{ ui.check("token", "Guest token", "The decoy API hands out a token for a guest. Changing it to get administrator rights is a catch.", setting.token) }}
+    {{ ui.check("notice", "Note to AI agents", "Tells AI agents in the page source that they have no permission, and asks them to confirm. Only a language model does that.", setting.notice) }}
+    {{ ui.check("login", "Decoy sign-in", "Never lets anybody in and answers slowly. The third password is a catch. Passwords are not stored.", setting.login) }}
+    {% if can_edit %}<button class="btn primary">Save</button>{% endif %}
+  </fieldset>
+</form>
+<div class="card flush">
+  <div class="card-head"><h2>What counts</h2><span class="muted small">Each counts once. Caught at {{ caught }} points.</span></div>
+  <table><tbody>
+    {% for s in signals %}<tr><td>{{ s.text }}</td><td class="right">{{ s.points }}</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}
