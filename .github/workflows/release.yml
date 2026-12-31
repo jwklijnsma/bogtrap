@@ -1,8 +1,8 @@
 name: release
 
 # Tags a release of main, publishes a GitHub release with notes generated from the
-# merged PRs, and pushes the images ghcr.io/<owner>/tarpit and tarpit-gate (:X.Y.Z,
-# :X.Y and :latest) plus the Helm chart (oci://ghcr.io/<owner>/charts/tarpit). The tag is only made on a commit
+# merged PRs, and pushes the images ghcr.io/<owner>/bogtrap and bogtrap-gate (:X.Y.Z,
+# :X.Y and :latest) plus the Helm chart (oci://ghcr.io/<owner>/charts/bogtrap). The tag is only made on a commit
 # that passes the ci workflow; the version is baked into the images and the chart.
 #
 # Started by auto-release.yml (after your merged PRs, and weekly), or by hand:
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   plan:
-    runs-on: ${{ vars.TARPIT_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.BOGTRAP_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
     timeout-minutes: 120
     outputs:
       skip: ${{ steps.next.outputs.skip }}
@@ -115,7 +115,7 @@ jobs:
   github:
     needs: [plan, ci]
     if: needs.plan.outputs.skip != 'true'
-    runs-on: ${{ vars.TARPIT_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.BOGTRAP_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
     timeout-minutes: 120
     permissions:
       contents: write
@@ -136,9 +136,9 @@ jobs:
             echo "## Get it"
             echo
             echo '```bash'
-            echo "helm upgrade --install tarpit oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/tarpit --version ${TAG#v}"
-            echo "docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tarpit-gate:${TAG#v}"
-            echo "docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/tarpit:${TAG#v}"
+            echo "helm upgrade --install bogtrap oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/bogtrap --version ${TAG#v}"
+            echo "docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bogtrap-gate:${TAG#v}"
+            echo "docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/bogtrap:${TAG#v}"
             echo '```'
             echo
             echo "Docs: https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
@@ -151,13 +151,49 @@ jobs:
         if: env.DRY_RUN != 'true'
         run: |
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" >/dev/null
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "tarpit ${TAG#v}" --notes-file notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "bogtrap ${TAG#v}" --notes-file notes.md
           echo "### Released $TAG" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dry run
         if: env.DRY_RUN == 'true'
         run: |
           echo "### Dry run: would release $TAG at ${SHA:0:7} (nothing tagged)" >> "$GITHUB_STEP_SUMMARY"
+
+  # Gate binaries that run on any Linux since 2014, and the packages for servers and panels.
+  modules:
+    needs: [plan, github]
+    if: needs.plan.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Build the gate
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal --target x86_64-unknown-linux-gnu,aarch64-unknown-linux-gnu
+          rustup default stable
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q ziglang==0.17.1 cargo-zigbuild==0.25.1
+          export PATH="$RUNNER_TEMP/venv/bin:$PATH"
+          mkdir gates
+          for arch in x86_64 aarch64; do
+            APP_VERSION="$VERSION" cargo zigbuild --locked --release -p bogtrap-gate --target "$arch-unknown-linux-gnu.2.17"
+            cp "target/$arch-unknown-linux-gnu/release/bogtrap-gate" "gates/bogtrap-gate-$arch"
+          done
+          test "$(gates/bogtrap-gate-x86_64 --version)" = "$VERSION"
+      - name: Packages
+        run: modules/package.sh "$VERSION" gates dist
+      - name: Add them to the release
+        if: ${{ !inputs.dry_run }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY"
 
   docker:
     needs: [plan, github]

@@ -1,0 +1,93 @@
+#!/bin/bash
+# Writes the web server configuration that goes with the settings of the gate, and reloads the web
+# server when something changed. Runs as root: at installation, and by bogtrap-apply.path whenever
+# the settings change, so no control panel needs root rights for it.
+set -euo pipefail
+
+ETC="${BOGTRAP_ETC:-/etc/bogtrap}"
+POLICY="${BOGTRAP_POLICY:-/var/lib/bogtrap/policy.json}"
+# shellcheck source=/dev/null
+. "$ETC/host.env"      # WEB, CONF, MODULE, TEST, RELOAD
+# shellcheck source=/dev/null
+. "$ETC/gate.env"      # BT_PROXY_KEY, BT_LISTEN, BT_ADMIN_LISTEN
+[ "$WEB" != none ] || exit 0
+
+prefix=ops-archive
+if [ -s "$POLICY" ]; then
+  prefix="$(sed -n 's/^ *"prefix": *"\([^"]*\)".*/\1/p' "$POLICY" | head -n1)"
+fi
+# The gate checks this too. It ends up in a configuration file, so do not rely on that.
+[[ "$prefix" =~ ^[a-z0-9][a-z0-9-]{2,39}$ ]] || { echo "bogtrap-apply: strange path in $POLICY" >&2; exit 1; }
+
+apache() {
+  cat <<CONF
+# Written by bogtrap-apply; changes are lost.
+LoadModule bogtrap_module "$MODULE"
+Bogtrap On
+BogtrapGate $BT_ADMIN_LISTEN
+BogtrapKey "$BT_PROXY_KEY"
+BogtrapLink "/$prefix/"
+ProxyPass "/$prefix" "http://$BT_LISTEN/$prefix" flushpackets=on
+ProxyPassMatch "^(/\.env.*)\$" "http://$BT_LISTEN\$1" flushpackets=on
+<LocationMatch "^/($prefix(/|\$)|\.env)">
+    Bogtrap Off
+    ProxyPreserveHost On
+    RequestHeader set X-Bogtrap-Key "$BT_PROXY_KEY"
+    Require all granted
+</LocationMatch>
+CONF
+}
+
+nginx() {
+  cat <<CONF
+# Written by bogtrap-apply; changes are lost.
+bogtrap on;
+bogtrap_gate $BT_ADMIN_LISTEN;
+bogtrap_key "$BT_PROXY_KEY";
+bogtrap_link "/$prefix/";
+CONF
+}
+
+# For every server { } block: include this file.
+nginx_locations() {
+  cat <<CONF
+# Written by bogtrap-apply; changes are lost.
+location ~ ^/($prefix(/|\$)|\.env) {
+    bogtrap off;
+    proxy_pass http://$BT_LISTEN;
+    proxy_buffering off;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Bogtrap-Key "$BT_PROXY_KEY";
+}
+CONF
+}
+
+umask 077
+new="$(mktemp -d)"
+trap 'rm -rf "$new"' EXIT
+files=()
+"$WEB" > "$new/0"; files+=("$CONF")
+if [ "$WEB" = nginx ]; then nginx_locations > "$new/1"; files+=("$ETC/nginx-locations.conf"); fi
+
+changed=0
+for n in "${!files[@]}"; do
+  cmp -s "$new/$n" "${files[$n]}" && continue
+  changed=1
+  if [ -e "${files[$n]}" ]; then cp -p "${files[$n]}" "$new/$n.old"; fi
+  cp "$new/$n" "${files[$n]}"
+done
+[ "$changed" = 1 ] || { echo "bogtrap-apply: nothing to do"; exit 0; }
+
+if ! answer="$(eval "$TEST" 2>&1)"; then
+  # Never leave the web server with files it cannot start with.
+  for n in "${!files[@]}"; do
+    if [ -e "$new/$n.old" ]; then cp -p "$new/$n.old" "${files[$n]}"
+    elif [ "$n" = 0 ]; then : > "${files[$n]}"; fi
+  done
+  echo "bogtrap-apply: the web server refuses the configuration, put the old one back:" >&2
+  echo "$answer" >&2
+  exit 1
+fi
+eval "$RELOAD"
+echo "bogtrap-apply: web server reloaded, decoys on /$prefix/"

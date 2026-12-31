@@ -1,13 +1,13 @@
 //! What the panel shows of the gate and what it sends to it.
 
 use app::models::{AuditLog, Setting, User};
+use bogtrap_gate::admin::{Block, Shown};
+use bogtrap_gate::detect::Signal;
+use bogtrap_gate::policy::Policy;
+use bogtrap_gate::visitors::{Seen, Step, Visitor};
 use laravel::http::client;
 use laravel::testing::prelude::*;
 use serde_json::Value;
-use tarpit_gate::admin::{Block, Shown};
-use tarpit_gate::detect::Signal;
-use tarpit_gate::policy::Policy;
-use tarpit_gate::visitors::{Seen, Step, Visitor};
 
 const ID: &str = "0123456789ab";
 
@@ -56,7 +56,7 @@ async fn the_page_for_everybody(app: Application) -> laravel::Result<()> {
 }
 
 fn private() -> Application {
-    app::testing::configure().with_env("TP_PUBLIC_PAGE", "false").create()
+    app::testing::configure().with_env("BT_PUBLIC_PAGE", "false").create()
 }
 
 #[laravel::test(app = private)]

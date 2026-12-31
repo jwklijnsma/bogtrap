@@ -340,6 +340,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "bogtrap"
+version = "0.1.0"
+dependencies = [
+ "bogtrap-gate",
+ "laravel-rust",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tracing",
+]
+
+[[package]]
+name = "bogtrap-gate"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.4",
+ "hex",
+ "hmac",
+ "ipnet",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "subtle",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3392,43 +3429,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.12",
-]
-
-[[package]]
-name = "tarpit"
-version = "0.1.0"
-dependencies = [
- "laravel-rust",
- "mimalloc",
- "serde",
- "serde_json",
- "tarpit-gate",
- "thiserror",
- "tracing",
-]
-
-[[package]]
-name = "tarpit-gate"
-version = "0.1.0"
-dependencies = [
- "axum",
- "base64",
- "bytes",
- "futures-util",
- "getrandom 0.4.4",
- "hex",
- "hmac",
- "ipnet",
- "reqwest",
- "serde",
- "serde_json",
- "sha2",
- "subtle",
- "tempfile",
- "tokio",
- "tower",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]

@@ -43,7 +43,7 @@ pub fn configure() -> ApplicationBuilder {
             });
         })
         .with_views(|views, _| {
-            views.share("version", tarpit_gate::VERSION);
+            views.share("version", bogtrap_gate::VERSION);
             views.minijinja(|templates| {
                 templates.add_filter("ago", time_ago);
                 templates.add_filter("duration", duration);

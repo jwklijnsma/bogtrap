@@ -8,13 +8,13 @@ use laravel::testing::prelude::*;
 fn with_sso() -> Application {
     app::testing::configure()
         .with_envs([
-            ("TP_OIDC_ISSUER", "https://sso.test/application/o/tarpit/"),
-            ("TP_OIDC_CLIENT_ID", "tarpit"),
-            ("TP_OIDC_CLIENT_SECRET", "secret"),
-            ("TP_OIDC_NAME", "authentik"),
-            ("TP_OIDC_ALLOWED_GROUPS", "staff"),
-            ("TP_OIDC_ADMIN_GROUPS", "admins"),
-            ("TP_REQUIRE_2FA", "true"),
+            ("BT_OIDC_ISSUER", "https://sso.test/application/o/bogtrap/"),
+            ("BT_OIDC_CLIENT_ID", "bogtrap"),
+            ("BT_OIDC_CLIENT_SECRET", "secret"),
+            ("BT_OIDC_NAME", "authentik"),
+            ("BT_OIDC_ALLOWED_GROUPS", "staff"),
+            ("BT_OIDC_ADMIN_GROUPS", "admins"),
+            ("BT_REQUIRE_2FA", "true"),
         ])
         .create()
 }
@@ -24,7 +24,7 @@ fn provider() -> impl Sized {
     client::fake().with(
         "https://sso.test/*",
         json!({
-            "issuer": "https://sso.test/application/o/tarpit/",
+            "issuer": "https://sso.test/application/o/bogtrap/",
             "authorization_endpoint": "https://sso.test/authorize",
             "token_endpoint": "https://sso.test/token",
             "userinfo_endpoint": "https://sso.test/userinfo",

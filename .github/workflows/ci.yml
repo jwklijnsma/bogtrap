@@ -1,6 +1,6 @@
 name: ci
 
-# Tests tarpit: formatting, clippy, the unit and feature tests of both programs, single sign-on
+# Tests bogtrap: formatting, clippy, the unit and feature tests of both programs, single sign-on
 # over real HTTP, shell scripts and the chart.
 # No secrets; safe for every push and pull request.
 # The images and the end-to-end test behind a real proxy are in docker.yml.
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   rust:
-    runs-on: ${{ vars.TARPIT_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.BOGTRAP_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
     timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: "0"
@@ -67,7 +67,44 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - name: shellcheck
-        run: shellcheck docker/*.sh tests/e2e/*.sh
+        run: shellcheck docker/*.sh tests/e2e/*.sh tests/modules/*.sh modules/*.sh modules/host/* modules/nginx/*.sh modules/directadmin/scripts/*.sh modules/plesk/sbin/*
+
+  # The modules for nginx, Apache and Traefik, the panel plugins, and a real installation.
+  # Always on a machine of GitHub: it installs packages and services as root.
+  modules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          sudo apt-get update -q
+          sudo apt-get install -y -q apache2 apache2-dev libpcre2-dev zlib1g-dev php-cli
+          sudo systemctl disable --now apache2
+          go version
+      - name: The gate
+        run: cargo build --locked -p bogtrap-gate
+      - name: Apache and nginx
+        run: tests/modules/run.sh
+      - name: Traefik plugin, compiled and in Traefik's interpreter
+        run: |
+          test -z "$(gofmt -l modules/traefik)"
+          (cd modules/traefik && go vet ./... && go test ./...)
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/traefik/yaegi/cmd/yaegi@v0.16.1
+          src="$RUNNER_TEMP/gopath/src/github.com/jwklijnsma/bogtrap/modules"
+          mkdir -p "$src" && cp -r modules/traefik "$src/"
+          cd "$src/traefik" && GOPATH="$RUNNER_TEMP/gopath" "$RUNNER_TEMP/bin/yaegi" test -v .
+      - name: DirectAdmin and Plesk pages
+        run: tests/modules/panels.sh
+      - name: Packages, and an installation on this machine
+        run: |
+          mkdir gates && cp target/debug/bogtrap-gate "gates/bogtrap-gate-$(uname -m)"
+          modules/package.sh 0.0.0 gates dist
+          sudo BOGTRAP_THROWAWAY=yes tests/modules/install.sh dist/bogtrap-host-0.0.0.tar.gz
 
   chart:
     runs-on: ubuntu-latest
@@ -77,19 +114,19 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
       - name: helm lint
-        run: helm lint --strict charts/tarpit
+        run: helm lint --strict charts/bogtrap
       - name: Render and validate against the Kubernetes API schemas
         run: |
           set -euo pipefail
           curl -sSfL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz | tar -xz -C /tmp kubeconform
-          render() { helm template test charts/tarpit "$@" | /tmp/kubeconform -strict -summary -skip ServiceMonitor -kubernetes-version 1.31.0; }
+          render() { helm template test charts/bogtrap "$@" | /tmp/kubeconform -strict -summary -skip ServiceMonitor -kubernetes-version 1.31.0; }
           render
           render --set gate.ingress.enabled=true --set panel.ingress.enabled=true --set metrics.serviceMonitor.enabled=true
-          render --set panel.database.type=postgres --set panel.database.url=postgres://u:p@db/tarpit --set networkPolicy.enabled=false
+          render --set panel.database.type=postgres --set panel.database.url=postgres://u:p@db/bogtrap --set networkPolicy.enabled=false
           render --set sso.enabled=true --set sso.issuer=https://auth.example.net/ --set sso.adminGroups='{admins,ops}'
           render --set existingSecret=mine --set gate.persistence.existingClaim=gate --set panel.persistence.existingClaim=panel
       - name: Settings that cannot work are refused
         run: |
-          if helm template test charts/tarpit --set panel.database.type=postgres >/dev/null 2>&1; then
+          if helm template test charts/bogtrap --set panel.database.type=postgres >/dev/null 2>&1; then
             echo "::error::postgres without a URL should have been refused"; exit 1
           fi

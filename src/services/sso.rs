@@ -11,7 +11,7 @@ use laravel::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::config::tarpit::{Tarpit, settings};
+use crate::config::bogtrap::{Bogtrap, settings};
 use crate::models::Role;
 
 pub const PROVIDER: &str = "oidc";
@@ -45,7 +45,7 @@ async fn discover(issuer: &str) -> Result<(), String> {
             format!("{} does not answer. Try again later, or use your password.", settings().sso_name)
         })?;
     if !same_issuer(&found.issuer, issuer) {
-        tracing::warn!("single sign-on: TP_OIDC_ISSUER is {issuer}, the provider calls itself {}", found.issuer);
+        tracing::warn!("single sign-on: BT_OIDC_ISSUER is {issuer}, the provider calls itself {}", found.issuer);
         return Err("Single sign-on is not set up right: the address of the provider is not its own.".into());
     }
     let _ = ENDPOINTS.set(found);
@@ -118,7 +118,7 @@ pub enum Access {
     Unmanaged,
 }
 
-pub fn access(settings: &Tarpit, groups: &[String]) -> Access {
+pub fn access(settings: &Bogtrap, groups: &[String]) -> Access {
     let in_any = |setting: &str| names(setting).any(|name| groups.iter().any(|g| g == name));
     let is_admin = in_any(&settings.sso_admin_groups);
     let is_operator = in_any(&settings.sso_operator_groups);
@@ -144,8 +144,8 @@ fn names(setting: &str) -> impl Iterator<Item = &str> {
 mod tests {
     use super::*;
 
-    fn with(allowed: &str, operators: &str, admins: &str) -> Tarpit {
-        Tarpit {
+    fn with(allowed: &str, operators: &str, admins: &str) -> Bogtrap {
+        Bogtrap {
             gate_url: String::new(),
             gate_token: String::new(),
             public_page: true,
@@ -161,7 +161,7 @@ mod tests {
         }
     }
 
-    fn got(settings: &Tarpit, groups: &[&str]) -> Access {
+    fn got(settings: &Bogtrap, groups: &[&str]) -> Access {
         access(settings, &groups.iter().map(|g| g.to_string()).collect::<Vec<_>>())
     }
 

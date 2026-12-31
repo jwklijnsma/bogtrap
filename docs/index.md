@@ -1,8 +1,8 @@
-# Tarpit
+# Bogtrap
 
 Decoys for your website that catch AI attack agents such as ARTEX, keep them busy, and block them.
 
-An AI attack agent reads everything and tries what it finds. Tarpit gives it something to find:
+An AI attack agent reads everything and tries what it finds. Bogtrap gives it something to find:
 pages people never see and search engines are told to skip. Whoever goes in deep enough is caught,
 and your proxy refuses that address on the whole site.
 
@@ -30,6 +30,8 @@ The gate is a small program of its own. When the GUI is down, it goes on with th
 | See it work | [Quick start](getting-started/quickstart.md) |
 | Install it to stay | [Docker Compose](install/compose.md) or [Kubernetes](install/kubernetes.md) |
 | Put it in front of a site | [Connect your site](guide/connect.md) |
+| Protect a hosting server | [DirectAdmin](modules/directadmin.md) or [Plesk](modules/plesk.md) |
+| Use it with nginx, Apache or Traefik | [Modules](modules/index.md) |
 | Know what catches an agent | [Traps and points](guide/traps.md) |
 | Test it with your own ARTEX | [Test it](guide/test.md) |
 | Know what it does not do | [Limits](reference/limits.md) |

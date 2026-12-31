@@ -1,4 +1,4 @@
-//! tarpit-gate: decoys for AI attack agents, and the check that keeps caught ones out.
+//! bogtrap-gate: decoys for AI attack agents, and the check that keeps caught ones out.
 //!
 //! The program is in main.rs. The web GUI uses this library for the types of the admin API, so
 //! both sides cannot drift apart.

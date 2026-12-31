@@ -1,4 +1,4 @@
-/* Tarpit - one stylesheet for the panel, no build step. Light and dark follow the system. */
+/* Bogtrap - one stylesheet for the panel, no build step. Light and dark follow the system. */
 @font-face { font-family: Archivo; src: url(/fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root {
   --bg: #f1f2ee; --card: #fff; --line: #dcddd6; --text: #1d1a16; --muted: #6a675f;

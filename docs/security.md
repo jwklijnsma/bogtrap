@@ -9,4 +9,4 @@
 - The webhook address is stored encrypted and not shown again.
 - Decoy data uses names and addresses that are reserved for examples.
 
-Found a problem? See [SECURITY.md](https://github.com/jwklijnsma/test-app/blob/main/SECURITY.md).
+Found a problem? See [SECURITY.md](https://github.com/jwklijnsma/bogtrap/blob/main/SECURITY.md).

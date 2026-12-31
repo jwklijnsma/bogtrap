@@ -1,9 +1,9 @@
+use bogtrap_gate::admin::SIGNALS;
+use bogtrap_gate::detect::CAUGHT;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::view::View;
 use serde_json::json;
-use tarpit_gate::admin::SIGNALS;
-use tarpit_gate::detect::CAUGHT;
 
 use crate::models::{AuditLog, Setting};
 use crate::services::gate;

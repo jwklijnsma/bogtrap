@@ -1,0 +1,18 @@
+# The Traefik plugin of modules/traefik, for the test.
+http:
+  middlewares:
+    bogtrap:
+      plugin:
+        bogtrap:
+          check: "http://gate:7001"
+          decoys: "http://gate:7000"
+          path: ops-archive
+  routers:
+    shop:
+      rule: "PathPrefix(`/`)"
+      middlewares: [bogtrap]
+      service: shop
+  services:
+    shop:
+      loadBalancer:
+        servers: [{url: "http://shop:80"}]

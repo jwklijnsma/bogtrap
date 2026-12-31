@@ -6,8 +6,8 @@ use crate::models::{Role, User};
 
 /// Create a user, or give an existing one a new password and role.
 ///
-/// The password is read from TP_ADMIN_PASSWORD, so it does not end up in the shell history.
-#[command("tarpit:user")]
+/// The password is read from BT_ADMIN_PASSWORD, so it does not end up in the shell history.
+#[command("bogtrap:user")]
 async fn user(
     email: String,
     #[arg(long)] name: Option<String>,
@@ -31,9 +31,9 @@ async fn user(
             return Ok(1);
         }
     };
-    let password = std::env::var("TP_ADMIN_PASSWORD").unwrap_or_default();
+    let password = std::env::var("BT_ADMIN_PASSWORD").unwrap_or_default();
     if password.chars().count() < 12 {
-        console.error("Set TP_ADMIN_PASSWORD to a password of at least 12 characters.");
+        console.error("Set BT_ADMIN_PASSWORD to a password of at least 12 characters.");
         return Ok(1);
     }
     let password = Password::from(password);

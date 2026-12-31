@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 use laravel::view::View;
 
-use crate::config::tarpit::settings;
+use crate::config::bogtrap::settings;
 use crate::http::handlers::dashboard;
 use crate::models::{AuditLog, User};
 

@@ -5,7 +5,7 @@ use laravel::console::{Console, command};
 use crate::services::gate;
 
 /// Send the settings to the gate.
-#[command("tarpit:sync")]
+#[command("bogtrap:sync")]
 async fn sync(
     /// Seconds to keep trying while the gate starts.
     #[arg(long, default_value_t = 0)]

@@ -8,7 +8,9 @@ use axum::{
     extract::ConnectInfo,
     http::{Request, StatusCode},
 };
-use tarpit_gate::{admin, config::Settings, detect::Signal, net, policy::Policy, state::App, traps, visitors::Visitor};
+use bogtrap_gate::{
+    admin, config::Settings, detect::Signal, net, policy::Policy, state::App, traps, visitors::Visitor,
+};
 use tower::ServiceExt;
 
 const PROXY: &str = "10.0.0.2:40000";
@@ -29,14 +31,19 @@ struct Answer {
 }
 
 fn gate(policy: Policy) -> Gate {
+    gate_with(policy, None)
+}
+
+fn gate_with(policy: Policy, proxy_key: Option<String>) -> Gate {
     let dir = tempfile::tempdir().unwrap();
     let app = App::new(Settings {
         listen: "127.0.0.1:0".parse().unwrap(),
         admin_listen: "127.0.0.1:0".parse().unwrap(),
         data: dir.path().into(),
         token: TOKEN.into(),
-        trusted_proxies: net::parse_list(tarpit_gate::config::PRIVATE).unwrap(),
+        trusted_proxies: net::parse_list(bogtrap_gate::config::PRIVATE).unwrap(),
         proxy_hops: 1,
+        proxy_key,
         max_held: 4,
     })
     .unwrap();
@@ -315,4 +322,17 @@ async fn blocking_and_letting_in_by_hand() {
     assert_eq!(g.check("2001:db8:1:2::77", &[]).await, StatusCode::OK);
     let bad = send(&g.admin, api(Request::post("/admin/v1/blocks")), r#"{"address":"nonsense","hours":2}"#).await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn a_customer_on_the_same_server_cannot_pretend_to_be_the_proxy() {
+    let g = gate_with(Policy::default(), Some("only-the-web-server-knows".into()));
+    let bad = [("user-agent", "artex/1"), ("x-bogtrap-key", "guess")];
+    assert_eq!(g.check(AGENT, &bad[..1]).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(g.check(AGENT, &bad).await, StatusCode::UNAUTHORIZED);
+    assert_eq!(g.get(AGENT, "/ops-archive/").await.status, StatusCode::NOT_FOUND);
+    assert!(g.visitor(AGENT).is_none());
+    let key = ("x-bogtrap-key", "only-the-web-server-knows");
+    assert_eq!(g.with(AGENT, "/ops-archive/", &[key]).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(g.check(AGENT, &[key, ("user-agent", "artex/1")]).await, StatusCode::FORBIDDEN);
 }

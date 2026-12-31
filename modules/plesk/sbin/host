@@ -1,0 +1,11 @@
+#!/bin/bash
+# Runs as root for the extension. Takes one of two fixed words, nothing else.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+product="$(awk '$1 == "PRODUCT_ROOT_D" { print $2 }' /etc/psa/psa.conf)"
+host="$product/admin/plib/modules/bogtrap/host"
+case "${1:-}" in
+  setup) exec bash "$host/setup.sh" --panel plesk ;;
+  remove) if [ -x /usr/local/lib/bogtrap/remove.sh ]; then exec /usr/local/lib/bogtrap/remove.sh; fi ;;
+  *) echo "usage: host setup|remove" >&2; exit 2 ;;
+esac

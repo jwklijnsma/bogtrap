@@ -1,10 +1,10 @@
-# tarpit: the gate (decoys and check) and its web GUI.
-# Walk-through: https://jwklijnsma.github.io/test-app/install/kubernetes/
+# bogtrap: the gate (decoys and check) and its web GUI.
+# Walk-through: https://jwklijnsma.github.io/bogtrap/install/kubernetes/
 
 imagePullSecrets: []
 
 # URL of the web GUI. The GUI only answers to this host name.
-panelUrl: "https://tarpit.example.net"
+panelUrl: "https://bogtrap.example.net"
 
 # First administrator, created on the first start only. Leave the password empty to have one
 # generated (the notes after the installation show how to read it).
@@ -20,13 +20,13 @@ security:
 sso:
   enabled: false
   name: "single sign-on"    # on the button: Sign in with ...
-  issuer: ""                # https://auth.example.net/application/o/tarpit/
-  clientId: tarpit
+  issuer: ""                # https://auth.example.net/application/o/bogtrap/
+  clientId: bogtrap
   clientSecret: ""
   allowedGroups: []         # empty: everybody the provider lets through
   operatorGroups: []        # with this one or the next set, groups decide the roles
   adminGroups: []
-  linkByEmail: false        # see https://jwklijnsma.github.io/test-app/guide/sso/
+  linkByEmail: false        # see https://jwklijnsma.github.io/bogtrap/guide/sso/
 
 # Bring your own Secret with the keys app-key, gate-token, admin-password and, when used,
 # database-url (PostgreSQL) and oidc-client-secret instead of the generated one.
@@ -34,7 +34,7 @@ existingSecret: ""
 
 gate:
   image:
-    repository: ghcr.io/jwklijnsma/tarpit-gate
+    repository: ghcr.io/jwklijnsma/bogtrap-gate
     tag: ""                 # defaults to the chart's appVersion
     pullPolicy: IfNotPresent
   proxyHops: 1              # proxies that add to X-Forwarded-For; 2 with a CDN in front
@@ -61,14 +61,14 @@ gate:
     limits: { memory: 256Mi }
 
 panel:
-  publicPage: true          # the page that explains Tarpit, for people who are not signed in
+  publicPage: true          # the page that explains Bogtrap, for people who are not signed in
   image:
-    repository: ghcr.io/jwklijnsma/tarpit
+    repository: ghcr.io/jwklijnsma/bogtrap
     tag: ""
     pullPolicy: IfNotPresent
   database:
     type: sqlite            # sqlite (on the volume below) or postgres
-    url: ""                 # postgres://user:password@host/tarpit
+    url: ""                 # postgres://user:password@host/bogtrap
   persistence:              # the SQLite database; unused with postgres
     size: 1Gi
     storageClass: ""
@@ -80,7 +80,7 @@ panel:
     enabled: false
     className: ""
     annotations: {}
-    host: tarpit.example.net
+    host: bogtrap.example.net
     tls: { enabled: true, secretName: "" }
   resources:
     requests: { cpu: 25m, memory: 64Mi }

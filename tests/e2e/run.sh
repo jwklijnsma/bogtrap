@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# End-to-end test: a site behind Traefik, Tarpit next to it, and a stand-in for an attack agent
+# End-to-end test: a site behind Traefik, Bogtrap next to it, and a stand-in for an attack agent
 # that walks into every trap. The GUI is used through its forms.
 #
 #   tests/e2e/run.sh          run the test (expects the images tagged :e2e, see docker.yml;
-#                             locally: TP_E2E_BUILD=1 tests/e2e/run.sh builds them first)
+#                             locally: BT_E2E_BUILD=1 tests/e2e/run.sh builds them first)
 #   tests/e2e/run.sh logs     show the container logs
 #   tests/e2e/run.sh down     remove the containers and volumes
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-export TP_VERSION=e2e
-export TP_PANEL_URL=http://localhost:8080
-export TP_ADMIN_EMAIL=admin@example.com TP_ADMIN_PASSWORD=e2e-test-password-123
-export TP_GATE_TOKEN=e2e-gate-token-0123456789
+export BT_VERSION=e2e
+export BT_PANEL_URL=http://localhost:8080
+export BT_ADMIN_EMAIL=admin@example.com BT_ADMIN_PASSWORD=e2e-test-password-123
+export BT_GATE_TOKEN=e2e-gate-token-0123456789
 COMPOSE=(docker compose -f deploy/docker-compose.yml -f tests/e2e/compose.e2e.yml)
 PANEL=http://localhost:8080
 
@@ -64,19 +64,19 @@ submit() {
   fi
 }
 
-# agent HOW NUMBER: runs the stand-in from its own address, prints what the real site says after it
+# agent HOW NUMBER [PROXY]: runs the stand-in from its own address, prints what the real site says after it
 agent() {
-  docker run --rm --network tarpit_default --ip "172.30.77.$2" -v "$PWD/tests/e2e/agent.py:/agent.py:ro" \
-    python:3-alpine python /agent.py http://proxy "$1"
+  docker run --rm --network bogtrap_default --ip "172.30.77.$2" -v "$PWD/tests/e2e/agent.py:/agent.py:ro" \
+    python:3-alpine python /agent.py "http://${3:-proxy}" "$1"
 }
 
 # metric NAME
-metric() { curl -fsS http://127.0.0.1:7001/metrics | awk -v name="tarpit_$1" '$1 == name { print $2 }'; }
+metric() { curl -fsS http://127.0.0.1:7001/metrics | awk -v name="bogtrap_$1" '$1 == name { print $2 }'; }
 
 # ------------------------------------------------------------------------------------------
 step "Start everything"
 "${COMPOSE[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
-if [ "${TP_E2E_BUILD:-0}" = 1 ]; then "${COMPOSE[@]}" build gate panel; fi
+if [ "${BT_E2E_BUILD:-0}" = 1 ]; then "${COMPOSE[@]}" build gate panel; fi
 "${COMPOSE[@]}" up -d --no-build
 wait_for 120 "the GUI to answer on $PANEL/up" curl -fsS "$PANEL/up"
 wait_for 60 "the gate" curl -fsS http://127.0.0.1:7001/healthz
@@ -90,7 +90,7 @@ code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7001/admin/v1/st
 step "The page for everybody, then sign in as the first administrator"
 page /
 grep -q 'dig its own hole' "$PAGE" || fail "no public page"
-submit POST /login /login --data-urlencode "email=$TP_ADMIN_EMAIL" --data-urlencode "password=$TP_ADMIN_PASSWORD"
+submit POST /login /login --data-urlencode "email=$BT_ADMIN_EMAIL" --data-urlencode "password=$BT_ADMIN_PASSWORD"
 grep -q 'Overview' "$PAGE" || fail "not signed in"
 
 step "Shorter answers for this test, set in the GUI"
@@ -111,9 +111,17 @@ done
 [ "$(metric caught_total)" = 6 ] || fail "expected 6 catches, got $(metric caught_total)"
 [ "$(metric held_seconds_total)" -gt 5 ] || fail "nobody was slowed down"
 
+number=70
+for how in folders key login; do
+  step "The same through the Traefik plugin: $how"
+  [ "$(agent "$how" "$number" proxy-plugin)" = 403 ] || fail "plugin, $how: the site still answers"
+  number=$((number + 1))
+done
+[ "$(agent visitor 42 proxy-plugin)" = 200 ] || fail "plugin: a visitor was refused"
+
 step "Nobody else is refused"
 [ "$(agent visitor 41)" = 200 ] || fail "a visitor was refused"
-if curl -fsS -u "x:$TP_GATE_TOKEN" http://127.0.0.1:7001/blocklist.txt | grep -E '\.(40|41|2)$'; then fail "a visitor or the proxy is on the list"; fi
+if curl -fsS -u "x:$BT_GATE_TOKEN" http://127.0.0.1:7001/blocklist.txt | grep -E '\.(40|41|42|2|3)$'; then fail "a visitor or the proxy is on the list"; fi
 [ "$(metric checks_unknown_total)" = 0 ] || fail "Traefik did not say who asked"
 
 step "Blocks are still there after a restart"
@@ -128,5 +136,9 @@ page /visitors
 link="$(grep -o '/visitors/[0-9a-f]*">172.30.77.50<' "$PAGE" | head -n1 | cut -d'"' -f1)"
 submit DELETE "$link" "$link"
 [ "$(agent visitor 50)" = 200 ] || fail "still refused after unblocking"
+
+step "Without the gate the plugin lets everybody in"
+"${COMPOSE[@]}" stop gate >/dev/null
+[ "$(agent visitor 51 proxy-plugin)" = 200 ] || fail "the site is down without the gate"
 
 printf '\nAll end-to-end checks passed.\n'

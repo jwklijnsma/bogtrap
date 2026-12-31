@@ -1,12 +1,12 @@
 //! The admin API of the gate (gate/src/admin.rs), with its own types.
 
+use bogtrap_gate::admin::{self, Shown};
 use laravel::errors::Status;
 use laravel::http::client::{self, PendingRequest, Response};
 use laravel::prelude::*;
 use serde::de::DeserializeOwned;
-use tarpit_gate::admin::{self, Shown};
 
-use crate::config::tarpit::settings;
+use crate::config::bogtrap::settings;
 use crate::models::Setting;
 
 /// The messages are meant for people.
@@ -15,7 +15,7 @@ pub enum GateError {
     #[error("The gate cannot be reached.")]
     #[status(503)]
     Unreachable,
-    #[error("The gate does not accept TP_GATE_TOKEN: use the same value on both sides.")]
+    #[error("The gate does not accept BT_GATE_TOKEN: use the same value on both sides.")]
     #[status(503)]
     WrongToken,
     #[error("The gate does not know this address any more.")]

@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   release:
-    runs-on: ${{ vars.TARPIT_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
+    runs-on: ${{ vars.BOGTRAP_RUNNER == 'self-hosted' && !github.event.pull_request.head.repo.fork && fromJSON('["self-hosted","projects"]') || 'ubuntu-latest' }}
     timeout-minutes: 120
     permissions:
       contents: read

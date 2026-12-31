@@ -18,7 +18,7 @@ use crate::{
     detect::{self, Signal},
     drip, net,
     policy::Policy,
-    sign::Token,
+    sign::{Token, same},
     state::App,
     visitors::Hit,
 };
@@ -39,6 +39,11 @@ pub fn header<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
 /// Whether another website made this browser send the request. Then it says nothing about the visitor.
 pub fn cross_site(headers: &HeaderMap) -> bool {
     header(headers, "sec-fetch-site") == "cross-site"
+}
+
+/// Whether the request came through your proxy, when it has a key to show that.
+pub fn from_proxy(app: &App, headers: &HeaderMap) -> bool {
+    app.settings.proxy_key.as_ref().is_none_or(|key| same(header(headers, "x-bogtrap-key"), key))
 }
 
 struct Reply {
@@ -83,6 +88,9 @@ impl Reply {
 async fn serve(State(app): State<Arc<App>>, request: Request) -> Response {
     if request.uri().path() == "/healthz" {
         return Response::new(Body::from("ok"));
+    }
+    if !from_proxy(&app, request.headers()) {
+        return empty(StatusCode::NOT_FOUND);
     }
     let peer = request.extensions().get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
     let Some(peer) = peer else { return empty(StatusCode::INTERNAL_SERVER_ERROR) };

@@ -17,7 +17,7 @@ use axum::{
     http::{HeaderMap, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{any, get, post, put},
+    routing::{any, get, post},
 };
 use base64::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -28,7 +28,7 @@ use crate::{
     policy::Policy,
     sign::{now, same},
     state::App,
-    traps::{cross_site, decoy_key, header as value, parse_address, record},
+    traps::{cross_site, decoy_key, from_proxy, header as value, parse_address, record},
     visitors::{Hit, Visitor},
 };
 
@@ -54,7 +54,7 @@ fn missing() -> Error {
 pub fn router(app: Arc<App>) -> Router {
     let api = Router::new()
         .route("/status", get(status))
-        .route("/policy", put(set_policy))
+        .route("/policy", get(policy).put(set_policy))
         .route("/visitors", get(visitors))
         .route("/visitors/{id}", get(visitor).delete(forget))
         .route("/blocks", post(block))
@@ -89,7 +89,7 @@ async fn check_token(State(app): Shared, request: Request, next: Next) -> Respon
         return next.run(request).await;
     }
     let mut answer = Error(StatusCode::UNAUTHORIZED, "wrong token".into()).into_response();
-    answer.headers_mut().insert(header::WWW_AUTHENTICATE, "Basic realm=\"tarpit\"".parse().expect("valid"));
+    answer.headers_mut().insert(header::WWW_AUTHENTICATE, "Basic realm=\"bogtrap\"".parse().expect("valid"));
     answer
 }
 
@@ -99,6 +99,9 @@ async fn check_token(State(app): Shared, request: Request, next: Next) -> Respon
 async fn check(State(app): Shared, ConnectInfo(peer): ConnectInfo<SocketAddr>, request: Request) -> Response {
     let headers = request.headers();
     let settings = &app.settings;
+    if !from_proxy(&app, headers) {
+        return Error(StatusCode::UNAUTHORIZED, "wrong X-Bogtrap-Key".into()).into_response();
+    }
     app.metrics.checks.fetch_add(1, Relaxed);
     let Some(ip) = net::client(peer.ip(), headers, &settings.trusted_proxies, settings.proxy_hops) else {
         // Counting this would block the proxy, and with it everybody.
@@ -237,6 +240,10 @@ async fn status(State(app): Shared) -> Json<Status> {
     })
 }
 
+async fn policy(State(app): Shared) -> Json<Policy> {
+    Json((*app.policy()).clone())
+}
+
 async fn set_policy(State(app): Shared, Json(policy): Json<Policy>) -> Reply<()> {
     policy.check().map_err(refused)?;
     if *app.policy() != policy {
@@ -321,7 +328,7 @@ async fn metrics(State(app): Shared) -> Response {
     ];
     let mut out = String::new();
     for (name, kind, help, n) in rows {
-        let _ = writeln!(out, "# HELP tarpit_{name} {help}\n# TYPE tarpit_{name} {kind}\ntarpit_{name} {n}");
+        let _ = writeln!(out, "# HELP bogtrap_{name} {help}\n# TYPE bogtrap_{name} {kind}\nbogtrap_{name} {n}");
     }
     Response::builder().header(header::CONTENT_TYPE, "text/plain; version=0.0.4").body(Body::from(out)).expect("valid")
 }
