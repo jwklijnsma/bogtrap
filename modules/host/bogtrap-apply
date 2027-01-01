@@ -105,6 +105,7 @@ done
 if [ "$WEB" = openlitespeed ] && ! cmp -s "$LIB_MODULE" "$MODULE"; then
   changed=1
   mkdir -p "$(dirname "$MODULE")"
+  if [ -e "$MODULE" ]; then cp -p "$MODULE" "$new/module.old"; fi
   install -m 0755 "$LIB_MODULE" "$MODULE.new" && mv "$MODULE.new" "$MODULE"
 fi
 [ "$changed" = 1 ] || { echo "bogtrap-apply: nothing to do"; exit 0; }
@@ -115,6 +116,7 @@ restore() {
     elif [ -n "${KEEP:-}" ]; then rm -f "${files[$n]}"
     elif [ "$n" = 0 ]; then : > "${files[$n]}"; fi
   done
+  if [ -e "$new/module.old" ]; then cp -p "$new/module.old" "$MODULE.new" && mv "$MODULE.new" "$MODULE"; fi
 }
 
 if ! answer="$(eval "$TEST" 2>&1)"; then
