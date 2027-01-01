@@ -71,7 +71,9 @@ systemctl disable -q --now nginx
 version="${OLS_VERSION:-1.9.1}" R=/usr/local/lsws custom=/usr/local/directadmin/custombuild
 mkdir -p "$T/ols" "$R"/{bin,modules,logs,tmp,admin/conf,admin/tmp,share/autoindex} /etc/openlitespeed/conf.d "$custom" /srv/customer
 curl -fsSL --retry 3 "https://github.com/litespeedtech/openlitespeed/releases/download/v$version/openlitespeed-$version-x86_64-linux.tgz" | tar -xz -C "$T/ols" --strip-components=1
-cp "$T/ols/bin/"* "$R/bin/"; cp "$T/ols/conf/mime.properties" /etc/openlitespeed/; cp -r "$T/ols/admin/misc" "$R/admin/"
+cp "$T/ols/bin/"* "$R/bin/"; ln -sf openlitespeed "$R/bin/lshttpd"; ln -sf openlitespeed "$R/bin/litespeed"; mkdir -p /tmp/lshttpd
+cp "$T/ols/conf/mime.properties" /etc/openlitespeed/
+cp -r "$T/ols/admin/misc" "$R/admin/"
 ln -sfn /etc/openlitespeed "$R/conf"
 echo webserver=openlitespeed > "$custom/options.conf"
 id lsadm >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin lsadm
@@ -124,7 +126,9 @@ ExecReload=$R/bin/lswsctrl restart
 ExecStop=$R/bin/lswsctrl delay-stop
 KillMode=none
 UNIT
-systemctl daemon-reload; systemctl start openlitespeed; sleep 3
+systemctl daemon-reload
+systemctl start openlitespeed || fail "OpenLiteSpeed does not start"
+sleep 3
 [ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "this test server does not work"
 
 step "openlitespeed: installed, and only watches"
