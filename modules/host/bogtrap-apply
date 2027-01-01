@@ -57,7 +57,7 @@ module bogtrap {
   ls_enabled 1
   check $BT_ADMIN_LISTEN
   decoys $BT_LISTEN
-  keyfile $ETC/proxy.key
+  proxykey $ETC/proxy.key
   prefix $prefix
   timeout 50
 }

@@ -15,7 +15,7 @@ One module for the whole server, tested with OpenLiteSpeed 1.8.5 and 1.9.1. On D
       ls_enabled 1
       check 127.0.0.1:7001
       decoys 127.0.0.1:7000
-      keyfile /etc/bogtrap/proxy.key
+      proxykey /etc/bogtrap/proxy.key
       prefix ops-archive
       timeout 50
     }

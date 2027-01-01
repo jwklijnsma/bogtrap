@@ -6,7 +6,7 @@
  *   ls_enabled      1
  *   check           127.0.0.1:7001      address of the check
  *   decoys          127.0.0.1:7000      address of the decoys
- *   keyfile         /etc/bogtrap/proxy.key   file with BT_PROXY_KEY of the gate, for root alone
+ *   proxykey        /etc/bogtrap/proxy.key   file with BT_PROXY_KEY of the gate, for root alone
  *   prefix          ops-archive         path of the decoys
  *   timeout         50                  longest wait for the check, in milliseconds
  * }
@@ -649,7 +649,7 @@ static lsi_serverhook_t hooks[] = {
 
 enum { CHECK, DECOYS, KEY, PREFIX, TIMEOUT };
 static lsi_config_key_t keys[] = {
-    { "check", CHECK, 0 }, { "decoys", DECOYS, 0 }, { "keyfile", KEY, 0 },
+    { "check", CHECK, 0 }, { "decoys", DECOYS, 0 }, { "proxykey", KEY, 0 },
     { "prefix", PREFIX, 0 }, { "timeout", TIMEOUT, 0 }, { NULL, 0, 0 }
 };
 
