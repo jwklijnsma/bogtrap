@@ -3,7 +3,8 @@
 #
 #   modules/package.sh VERSION GATE_DIRECTORY OUTPUT_DIRECTORY
 #
-# GATE_DIRECTORY has bogtrap-gate-x86_64 and bogtrap-gate-aarch64 (one is enough to try it out).
+# GATE_DIRECTORY has bogtrap-gate-x86_64 and bogtrap-gate-aarch64, and the OpenLiteSpeed module as
+# bogtrap-openlitespeed-x86_64.so and -aarch64.so (one kind of machine is enough to try it out).
 set -euo pipefail
 version="${1:?version}" gates="$(cd "${2:?directory with the gate}" && pwd)"
 mkdir -p "${3:?output directory}"; out="$(cd "$3" && pwd)"
@@ -14,11 +15,15 @@ pack() { tar --owner=0 --group=0 --numeric-owner --sort=name -czf "$@"; }
 
 # What every server needs: the gate, the installer and the sources of the web server modules.
 host="$T/bogtrap-host-$version"
-mkdir -p "$host"/{bin,apache,nginx}
+mkdir -p "$host"/{bin,apache,nginx,openlitespeed}
 cp host/{setup.sh,remove.sh,bogtrap-apply} "$host/"
 cp apache/mod_bogtrap.c "$host/apache/"
 cp nginx/{config,build.sh,ngx_http_bogtrap_module.c} "$host/nginx/"
 install -m 0755 "$gates"/bogtrap-gate-* "$host/bin/"
+cp openlitespeed/{bogtrap.c,build.sh,COPYING} "$host/openlitespeed/"
+for so in "$gates"/bogtrap-openlitespeed-*.so; do
+  install -m 0755 "$so" "$host/openlitespeed/bogtrap-${so##*/bogtrap-openlitespeed-}"
+done
 cp ../LICENSE "$host/"
 pack "$out/bogtrap-host-$version.tar.gz" -C "$T" "bogtrap-host-$version"
 

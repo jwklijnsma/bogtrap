@@ -90,6 +90,11 @@ jobs:
         run: cargo build --locked -p bogtrap-gate
       - name: Apache and nginx
         run: tests/modules/run.sh
+      - name: OpenLiteSpeed, the newest and the one before, also with a memory checker
+        run: |
+          sudo --preserve-env=PATH tests/modules/run.sh openlitespeed
+          sudo --preserve-env=PATH OLS_VERSION=1.8.5 tests/modules/run.sh openlitespeed
+          sudo --preserve-env=PATH tests/modules/run.sh --memory openlitespeed
       - name: Traefik plugin, compiled and in Traefik's interpreter
         run: |
           test -z "$(gofmt -l modules/traefik)"
@@ -103,6 +108,7 @@ jobs:
       - name: Packages, and an installation on this machine
         run: |
           mkdir gates && cp target/debug/bogtrap-gate "gates/bogtrap-gate-$(uname -m)"
+          modules/openlitespeed/build.sh "gates/bogtrap-openlitespeed-$(uname -m).so"
           modules/package.sh 0.0.0 gates dist
           sudo BOGTRAP_THROWAWAY=yes tests/modules/install.sh dist/bogtrap-host-0.0.0.tar.gz
 

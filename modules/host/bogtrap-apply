@@ -7,7 +7,7 @@ set -euo pipefail
 ETC="${BOGTRAP_ETC:-/etc/bogtrap}"
 POLICY="${BOGTRAP_POLICY:-/var/lib/bogtrap/policy.json}"
 # shellcheck source=/dev/null
-. "$ETC/host.env"      # WEB, CONF, MODULE, TEST, RELOAD
+. "$ETC/host.env"      # WEB, CONF, MODULE, TEST, RELOAD; for some also KEEP, LIB_MODULE, ALIVE
 # shellcheck source=/dev/null
 . "$ETC/gate.env"      # BT_PROXY_KEY, BT_LISTEN, BT_ADMIN_LISTEN
 [ "$WEB" != none ] || exit 0
@@ -48,6 +48,21 @@ bogtrap_link "/$prefix/";
 CONF
 }
 
+# One module for every website. The server reads this as root, customers cannot read the key.
+openlitespeed() {
+  cat <<CONF
+# Written by bogtrap-apply; changes are lost.
+module bogtrap {
+  ls_enabled 1
+  check $BT_ADMIN_LISTEN
+  decoys $BT_LISTEN
+  key $BT_PROXY_KEY
+  prefix $prefix
+  timeout 50
+}
+CONF
+}
+
 # For every server { } block: include this file.
 nginx_locations() {
   cat <<CONF
@@ -69,6 +84,13 @@ trap 'rm -rf "$new"' EXIT
 files=()
 "$WEB" > "$new/0"; files+=("$CONF")
 if [ "$WEB" = nginx ]; then nginx_locations > "$new/1"; files+=("$ETC/nginx-locations.conf"); fi
+# What CustomBuild of DirectAdmin puts back after an update.
+if [ -n "${KEEP:-}" ]; then cp "$new/0" "$new/1"; files+=("$KEEP"); fi
+
+# Does the web server answer at all? For one whose own test of its files says too little.
+alive() { [ -z "${ALIVE:-}" ] || curl -s -o /dev/null -m 5 "$ALIVE"; }
+was_alive=no
+if alive; then was_alive=yes; fi
 
 changed=0
 for n in "${!files[@]}"; do
@@ -77,17 +99,44 @@ for n in "${!files[@]}"; do
   if [ -e "${files[$n]}" ]; then cp -p "${files[$n]}" "$new/$n.old"; fi
   cp "$new/$n" "${files[$n]}"
 done
+# An update of OpenLiteSpeed removes the modules of others.
+if [ "$WEB" = openlitespeed ] && ! cmp -s "$LIB_MODULE" "$MODULE"; then
+  changed=1
+  mkdir -p "$(dirname "$MODULE")"
+  install -m 0755 "$LIB_MODULE" "$MODULE.new" && mv "$MODULE.new" "$MODULE"
+fi
 [ "$changed" = 1 ] || { echo "bogtrap-apply: nothing to do"; exit 0; }
+
+restore() {
+  for n in "${!files[@]}"; do
+    if [ -e "$new/$n.old" ]; then cp -p "$new/$n.old" "${files[$n]}"
+    elif [ -n "${KEEP:-}" ]; then rm -f "${files[$n]}"
+    elif [ "$n" = 0 ]; then : > "${files[$n]}"; fi
+  done
+}
 
 if ! answer="$(eval "$TEST" 2>&1)"; then
   # Never leave the web server with files it cannot start with.
-  for n in "${!files[@]}"; do
-    if [ -e "$new/$n.old" ]; then cp -p "$new/$n.old" "${files[$n]}"
-    elif [ "$n" = 0 ]; then : > "${files[$n]}"; fi
-  done
+  restore
   echo "bogtrap-apply: the web server refuses the configuration, put the old one back:" >&2
   echo "$answer" >&2
   exit 1
 fi
-eval "$RELOAD"
+if [ -n "${ALIVE:-}" ]; then
+  # OpenLiteSpeed replaces its main process, which systemd can call a failure. What counts is
+  # whether it answers.
+  eval "$RELOAD" || echo "bogtrap-apply: the reload reported a problem, looking at the web server itself" >&2
+else
+  eval "$RELOAD"
+fi
+if [ -n "${ALIVE:-}" ] && [ "$was_alive" = yes ]; then
+  sleep 3
+  for _ in 1 2 3 4 5; do alive && break; sleep 2; done
+  if ! alive; then
+    restore
+    eval "$RELOAD" || true
+    echo "bogtrap-apply: the web server does not answer any more, put the old configuration back" >&2
+    exit 1
+  fi
+fi
 echo "bogtrap-apply: web server reloaded, decoys on /$prefix/"
