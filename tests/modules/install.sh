@@ -63,6 +63,7 @@ systemctl start nginx
 "$T/setup.sh" --web nginx
 sed -i '0,/server_name/s##include /etc/bogtrap/nginx-locations.conf;\n\tserver_name#' /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
+sleep 1 # the old workers can take one more visitor
 try nginx old-exports
 
 systemctl disable -q --now nginx
