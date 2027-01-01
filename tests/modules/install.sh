@@ -155,6 +155,10 @@ curl -s --interface 127.0.0.12 http://127.0.0.1/finance-export/ | grep -q 'curre
 key="$(sed -n 's/^BT_PROXY_KEY=//p' /etc/bogtrap/gate.env)"
 if sudo -u nobody grep -rqs "$key" /etc/openlitespeed /etc/bogtrap "$custom"; then fail "the key is readable"; fi
 
+# A repair that is asked for while another one runs does not run again.
+quiet() { for _ in $(seq 60); do [ "$(systemctl show -p ActiveState --value bogtrap-apply)" = inactive ] && return; sleep 1; done; fail "bogtrap-apply does not finish"; }
+quiet
+
 step "openlitespeed: CustomBuild removed the module; it comes back"
 rm "$R/modules/bogtrap.so"; systemctl reload openlitespeed || true
 settled 10 200 -A artex/1 || fail "down without the module"
@@ -167,7 +171,7 @@ echo broken > /usr/local/lib/bogtrap/bogtrap-openlitespeed.so
 if /usr/local/lib/bogtrap/bogtrap-apply; then fail "a broken module was accepted"; fi
 [ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "down with a broken module"
 cmp -s "$T/good.so" "$R/modules/bogtrap.so" || fail "the working module was not put back"
-"$T/setup.sh" --panel directadmin
+"$T/setup.sh" --panel directadmin; quiet
 settled 10 403 -A artex/1 || fail "not repaired by installing again"
 
 step "openlitespeed: without the gate, and removed"
