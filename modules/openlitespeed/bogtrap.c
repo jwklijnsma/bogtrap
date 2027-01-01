@@ -6,10 +6,13 @@
  *   ls_enabled      1
  *   check           127.0.0.1:7001      address of the check
  *   decoys          127.0.0.1:7000      address of the decoys
- *   key             ...                 BT_PROXY_KEY of the gate
+ *   keyfile         /etc/bogtrap/proxy.key   file with BT_PROXY_KEY of the gate, for root alone
  *   prefix          ops-archive         path of the decoys
  *   timeout         50                  longest wait for the check, in milliseconds
  * }
+ *
+ * The key has a file of its own because OpenLiteSpeed gives its configuration away to other users.
+ * It is read while the server is still root.
  *
  * The check waits for the answer, and a worker of OpenLiteSpeed serves all its visitors from one
  * thread. So the wait is short, and after FAILURES failures in a row nobody is checked for PAUSE
@@ -25,6 +28,7 @@
 #include <arpa/inet.h>
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <poll.h>
@@ -645,7 +649,7 @@ static lsi_serverhook_t hooks[] = {
 
 enum { CHECK, DECOYS, KEY, PREFIX, TIMEOUT };
 static lsi_config_key_t keys[] = {
-    { "check", CHECK, 0 }, { "decoys", DECOYS, 0 }, { "key", KEY, 0 },
+    { "check", CHECK, 0 }, { "decoys", DECOYS, 0 }, { "keyfile", KEY, 0 },
     { "prefix", PREFIX, 0 }, { "timeout", TIMEOUT, 0 }, { NULL, 0, 0 }
 };
 
@@ -664,6 +668,26 @@ static int address(struct sockaddr_in *to, const char *text)
     to->sin_family = AF_INET;
     to->sin_port = htons(port);
     return inet_pton(AF_INET, host, &to->sin_addr) == 1 ? 0 : -1;
+}
+
+static int read_key(conf_t *c, const char *path)
+{
+    char text[258];
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    ssize_t n = fd < 0 ? -1 : read(fd, text, sizeof(text) - 1);
+
+    if (fd >= 0) {
+        close(fd);
+    }
+    while (n > 0 && isspace((unsigned char) text[n - 1])) {
+        n--;
+    }
+    if (n <= 0 || n >= (ssize_t) sizeof(c->key)) {
+        return -1;
+    }
+    memcpy(c->key, text, n);
+    c->key[n] = '\0';
+    return 0;
 }
 
 static void *parse(module_param_info_t *params, int count, void *initial, int level, const char *name)
@@ -693,7 +717,7 @@ static void *parse(module_param_info_t *params, int count, void *initial, int le
             switch (params[i].key_index) {
             case CHECK: bad = address(&c->check, value); break;
             case DECOYS: bad = address(&c->decoys, value); break;
-            case KEY: strcpy(c->key, value); break;
+            case KEY: bad = read_key(c, value); break;
             case PREFIX:
                 bad = n > 40 || n < 3 || (int) strspn(value, "abcdefghijklmnopqrstuvwxyz0123456789-") != n;
                 if (!bad) {

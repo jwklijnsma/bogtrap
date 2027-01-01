@@ -48,7 +48,8 @@ bogtrap_link "/$prefix/";
 CONF
 }
 
-# One module for every website. The server reads this as root, customers cannot read the key.
+# One module for every website. OpenLiteSpeed lets others read its configuration, so the key is in
+# a file for root.
 openlitespeed() {
   cat <<CONF
 # Written by bogtrap-apply; changes are lost.
@@ -56,7 +57,7 @@ module bogtrap {
   ls_enabled 1
   check $BT_ADMIN_LISTEN
   decoys $BT_LISTEN
-  key $BT_PROXY_KEY
+  keyfile $ETC/proxy.key
   prefix $prefix
   timeout 50
 }
@@ -82,6 +83,7 @@ umask 077
 new="$(mktemp -d)"
 trap 'rm -rf "$new"' EXIT
 files=()
+if [ "$WEB" = openlitespeed ]; then printf '%s\n' "$BT_PROXY_KEY" > "$ETC/proxy.key"; chmod 0600 "$ETC/proxy.key"; fi
 "$WEB" > "$new/0"; files+=("$CONF")
 if [ "$WEB" = nginx ]; then nginx_locations > "$new/1"; files+=("$ETC/nginx-locations.conf"); fi
 # What CustomBuild of DirectAdmin puts back after an update.
