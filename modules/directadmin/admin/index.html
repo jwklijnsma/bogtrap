@@ -49,7 +49,7 @@ try {
                     break;
                 case 'settings':
                     $gate->savePolicy(Modules_Bogtrap_Page::changes($post));
-                    $message = 'Saved. A new path is in use as soon as Apache has reloaded.';
+                    $message = 'Saved. A new path is in use as soon as the web server has reloaded.';
                     break;
             }
         } catch (RuntimeException $x) {
@@ -81,7 +81,7 @@ $checked = function ($on) {
 <h1>Bogtrap</h1>
 <?php if ($message !== '') { ?><p class="note"><?= $e($message) ?></p><?php } ?>
 <?php if ($wrong !== '') { ?><p class="note bad"><?= $e($wrong) ?></p><?php } ?>
-<?php if (!$status['checks']) { ?><p class="note bad">Apache has not asked the gate anything yet. Run the installation again as root: <code>/usr/local/directadmin/plugins/bogtrap/host/setup.sh --panel directadmin</code></p><?php } ?>
+<?php if (!$status['checks']) { ?><p class="note bad">The web server has not asked the gate anything yet. Run the installation again as root: <code>/usr/local/directadmin/plugins/bogtrap/host/setup.sh --panel directadmin</code></p><?php } ?>
 <?php if (!$policy['block']) { ?><p class="note">Bogtrap only watches: caught visitors are not blocked.</p><?php } ?>
 <?= Modules_Bogtrap_Page::numbers($status) ?>
 

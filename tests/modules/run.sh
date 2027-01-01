@@ -1,8 +1,10 @@
 #!/bin/bash
-# Real web servers with the Apache and nginx modules, a gate, and the stand-in for an attack agent.
+# Real web servers with the modules for them, a gate, and the stand-in for an attack agent.
 # Needs apache2-dev, libpcre2-dev and zlib1g-dev; nginx is built here. No root needed, nothing outside a temp folder.
 #
-#   cargo build -p bogtrap-gate && tests/modules/run.sh [apache|nginx]...
+#   cargo build -p bogtrap-gate && tests/modules/run.sh [apache|nginx|openlitespeed]...
+#
+# OpenLiteSpeed is downloaded; it needs root and adds the user lsadm.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$PWD" T="$(mktemp -d)"
@@ -29,7 +31,7 @@ start_gate() {
 configure() {
   mkdir -p "$T/etc"
   printf 'BT_PROXY_KEY=%s\nBT_LISTEN=127.0.0.1:17000\nBT_ADMIN_LISTEN=127.0.0.1:17001\n' "$KEY" > "$T/etc/gate.env"
-  printf 'WEB=%s\nCONF=%s\nMODULE=%s\nTEST=true\nRELOAD=true\n' "$1" "$T/bogtrap.conf" "$2" > "$T/etc/host.env"
+  printf 'WEB=%s\nCONF=%s\nMODULE=%s\nTEST=true\nRELOAD=true\nLIB_MODULE=%s\n' "$1" "$T/bogtrap.conf" "$2" "$T/built.so" > "$T/etc/host.env"
   rm -f "$T/bogtrap.conf"
   BOGTRAP_ETC="$T/etc" BOGTRAP_POLICY=/nonexistent modules/host/bogtrap-apply
 }
@@ -87,15 +89,108 @@ CONF
   pids+=("$!")
 }
 
+OLS_VERSION="${OLS_VERSION:-1.9.1}"
+start_openlitespeed() {
+  local R="$T/ols"
+  id lsadm >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin lsadm
+  if [ ! -x "$R/bin/openlitespeed" ]; then
+    mkdir -p "$R"/{bin,conf/conf.d,modules,logs,tmp,admin/conf,admin/tmp,share/autoindex} "$T/src-ols"
+    curl -fsSL --retry 3 "https://github.com/litespeedtech/openlitespeed/releases/download/v$OLS_VERSION/openlitespeed-$OLS_VERSION-x86_64-linux.tgz" | tar -xz -C "$T/src-ols" --strip-components=1
+    cp "$T/src-ols/bin/openlitespeed" "$R/bin/"; cp "$T/src-ols/conf/mime.properties" "$R/conf/"
+    CFLAGS="-g ${MODULE_CFLAGS:-}" modules/openlitespeed/build.sh "$R/modules/bogtrap.so"
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -keyout "$R/conf/key.pem" -out "$R/conf/cert.pem" 2>/dev/null
+  fi
+  cp "$R/modules/bogtrap.so" "$T/built.so"
+  configure openlitespeed "$R/modules/bogtrap.so"
+  cp "$T/bogtrap.conf" "$R/conf/conf.d/"
+  mkdir -p "$T/wp"; echo REAL=1 > "$T/wp/.env"; echo '<h1>wp</h1>' > "$T/wp/index.html"
+  printf 'RewriteEngine On\nRewriteCond %%{REQUEST_FILENAME} !-f\nRewriteRule . /index.html [L]\n' > "$T/wp/.htaccess"
+  chmod 755 "$T"; chmod -R a+rX "$T/wp" "$T/www"
+  cat > "$R/conf/httpd_config.conf" <<CONF
+serverName test
+user nobody
+group $(id -gn nobody)
+mime conf/mime.properties
+indexFiles index.html
+swappingDir $R/tmp/swap
+disableWebAdmin 1
+useIpInProxyHeader 2
+errorlog logs/error.log {
+  logLevel NOTICE
+}
+accessLog logs/access.log {
+}
+tuning {
+  shmDefaultDir $R/tmp
+  quicEnable 0
+  maxReqURLLen 32768
+}
+fileAccessControl {
+  followSymbolLink 1
+  requiredPermissionMask 000
+  restrictedPermissionMask 000
+}
+perClientConnLimit {
+  staticReqPerSec 0
+  dynReqPerSec 0
+  softLimit 10000
+  hardLimit 10000
+}
+accessControl {
+  allow 127.0.0.1T, ALL
+}
+module cache {
+  ls_enabled 1
+  enableCache 0
+}
+virtualHost shop {
+  vhRoot $T/www
+  configFile $R/conf/shop.conf
+}
+virtualHost wp {
+  vhRoot $T/wp
+  configFile $R/conf/wp.conf
+}
+listener plain {
+  address 127.0.0.1:18080
+  secure 0
+  map shop *
+  map wp wp.example.net
+}
+listener tls {
+  address 127.0.0.1:18443
+  secure 1
+  keyFile $R/conf/key.pem
+  certFile $R/conf/cert.pem
+  map shop *
+}
+include $R/conf/conf.d/*.conf
+CONF
+  # shellcheck disable=SC2016 # a variable of OpenLiteSpeed
+  printf 'docRoot $VH_ROOT/\n' > "$R/conf/shop.conf"
+  # shellcheck disable=SC2016 # a variable of OpenLiteSpeed
+  printf 'docRoot $VH_ROOT/\nrewrite {\n  enable 1\n  autoLoadHtaccess 1\n}\n' > "$R/conf/wp.conf"
+  "$R/bin/openlitespeed" -t > "$T/ols-test.log" 2>&1 || true # fails on any warning
+  if grep -F '[ERROR]' "$T/ols-test.log"; then fail "OpenLiteSpeed refuses the configuration"; fi
+  : > "$R/logs/error.log"; ln -sf "$R/logs/error.log" "$T/openlitespeed.log"
+  # -n: in the foreground, so the script can stop it
+  env ${PRELOAD:+"LD_PRELOAD=$PRELOAD"} "$R/bin/openlitespeed" -n > "$T/ols-out.log" 2>&1 &
+  pids+=("$!")
+  sleep 1
+}
+
 mkdir -p "$T/www"
 echo '<h1>shop</h1>' > "$T/www/index.html"; echo 'body {}' > "$T/www/a.css"
-sed 's/"X-Forwarded-For": address/"X-Test-Address": address/' tests/e2e/agent.py > "$T/agent.py"
 code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 SITE=http://127.0.0.1:18080
 
 test_server() {
   local web=$1 n=10
   rm -rf "$T/gate"
+  # OpenLiteSpeed believes only this one, and only from addresses it trusts: 127.0.0.1 here.
+  ADDRESS=X-Test-Address
+  [ "$web" != openlitespeed ] || ADDRESS=X-Forwarded-For
+  sed "s/\"X-Forwarded-For\": address/\"$ADDRESS\": address/" tests/e2e/agent.py > "$T/agent.py"
   start_gate; "start_$web"
   wait_for curl -fsS "$SITE/"
 
@@ -111,16 +206,39 @@ test_server() {
   done
 
   step "$web: nobody can speak for somebody else, or for the web server"
-  curl -s -o /dev/null -H 'X-Forwarded-For: 198.51.100.1' -H 'X-Test-Address: 203.0.113.50' -A artex/1 "$SITE/"
+  local real=203.0.113.50
+  if [ "$web" = openlitespeed ]; then
+    real=127.0.0.50
+    curl -s -o /dev/null --interface "$real" -H 'X-Forwarded-For: 198.51.100.1' -H 'X-Bogtrap-Key: x' -A artex/1 "$SITE/"
+  else
+    curl -s -o /dev/null -H 'X-Forwarded-For: 198.51.100.1' -H "X-Test-Address: $real" -A artex/1 "$SITE/"
+  fi
   curl -s -o /dev/null -H 'X-Forwarded-For: 198.51.100.2' -H 'X-Bogtrap-Key: x' -A artex/1 http://127.0.0.1:17001/check
   curl -s -o /dev/null -H 'X-Forwarded-For: 198.51.100.3' -A artex/1 http://127.0.0.1:17000/ops-archive/
   list="$(curl -fsS -u "x:$TOKEN" http://127.0.0.1:17001/blocklist.txt)"
-  grep -q '^203.0.113.50$' <<<"$list" || fail "the real address is not blocked"
+  grep -q "^$real\$" <<<"$list" || fail "the real address is not blocked"
   if grep -q '^198' <<<"$list"; then fail "somebody else was blocked: $list"; fi
 
   if [ "$web" = apache ]; then
     step "$web: the decoys win from a site that proxies everything"
     [ "$(code -H 'Host: app.example.net' "$SITE/.env")" = 200 ] || fail "no decoy on a proxied site"
+  elif [ "$web" = openlitespeed ]; then
+    step "$web: the decoys win from a site that rewrites everything"
+    [ "$(curl -s -H 'Host: wp.example.net' "$SITE/some/page")" = '<h1>wp</h1>' ] || fail "rewriting is broken"
+    curl -s -H 'Host: wp.example.net' "$SITE/.env" | grep -q INTERNAL_API_KEY= || fail "the real .env"
+    curl -s -H 'Host: wp.example.net' "$SITE/ops-archive/" | grep -q 'current copy' || fail "no decoy on a site that rewrites"
+    [ "$(code "$SITE/ops-archives")" = 404 ] || fail "too much is a decoy"
+    step "$web: HTTP/2"
+    [ "$(code -k --http2 https://127.0.0.1:18443/)" = 200 ] || fail "HTTP/2"
+    curl -sk --http2 https://127.0.0.1:18443/ops-archive/ | grep -q 'current copy' || fail "a decoy over HTTP/2"
+    [ "$(code -k --http2 --interface "$real" https://127.0.0.1:18443/)" = 403 ] || fail "let in over HTTP/2"
+    step "$web: a very long address is not a way around, a large form is refused"
+    [ "$(code --interface "$real" "$SITE/?$(head -c 12000 /dev/zero | tr '\0' a)")" = 403 ] || fail "let in with a long address"
+    head -c 200000 /dev/zero > "$T/large"
+    case "$(code --data-binary "@$T/large" "$SITE/ops-archive/")" in 413|4??) ;; *) fail "a large form" ;; esac
+    step "$web: decoys that are left halfway"
+    seq 200 | xargs -P 40 -I{} curl -s -m 1.3 -o /dev/null -H 'X-Forwarded-For: 203.0.113.200' "$SITE/ops-archive/{}/" || true
+    seq 200 | xargs -P 40 -I{} curl -s -m 0.01 -o /dev/null -H 'X-Forwarded-For: 203.0.113.201' "$SITE/ops-archive/" || true
   else
     step "$web: a location can do without"
     [ "$(code -A artex/1 -H 'X-Test-Address: 203.0.113.50' "$SITE/open/")" = 200 ] || fail "off is not off"
@@ -135,14 +253,24 @@ test_server() {
 
   step "$web: a gate that hangs or is away does not take the site down"
   kill -STOP "$gate_pid"
-  for _ in 1 2 3; do [ "$(code -m 3 "$SITE/")" = 200 ] || fail "down when the gate hangs"; done
+  # OpenLiteSpeed stops asking after a few failures, in each of its processes.
+  local times=3; [ "$web" != openlitespeed ] || times=12
+  for _ in $(seq "$times"); do [ "$(code -m 3 "$SITE/")" = 200 ] || fail "down when the gate hangs"; done
   kill -CONT "$gate_pid"; kill "$gate_pid"; wait "$gate_pid" 2>/dev/null || true
   [ "$(code -m 3 "$SITE/")" = 200 ] || fail "down without the gate"
-  grep -q 'let in' "$T/$web.log" || fail "nothing in the log"
-  if grep -E 'Segmentation|exited on signal|exit signal' "$T/$web.log"; then fail "a crash"; fi
+  grep -Eq 'let in|nobody is checked' "$T/$web.log" || fail "nothing in the log"
+  if grep -E 'Segmentation|exited on signal|exit signal|got signal|received signal=(4|6|7|8|11)|core dump' "$T/$web.log"; then fail "a crash"; fi
   stop
 }
 
+# --memory: the OpenLiteSpeed module under AddressSanitizer. The server has its own malloc, so the
+# module must be pointed at the one that checks.
+if [ "${1:-}" = --memory ]; then
+  shift
+  MODULE_CFLAGS="-fsanitize=address -fno-omit-frame-pointer -Wno-error -Dmalloc=__interceptor_malloc -Dfree=__interceptor_free -Dcalloc=__interceptor_calloc"
+  PRELOAD="$(gcc -print-file-name=libasan.so)"
+  export ASAN_OPTIONS=detect_leaks=0:abort_on_error=1:verify_asan_link_order=0
+fi
 [ $# -gt 0 ] || set -- apache nginx
 for web in "$@"; do test_server "$web"; done
 cd "$root"

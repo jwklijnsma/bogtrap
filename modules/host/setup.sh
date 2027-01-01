@@ -31,7 +31,11 @@ if [ "$panel" = directadmin ]; then
   kind="$(sed -n 's/^webserver=//p' /usr/local/directadmin/custombuild/options.conf 2>/dev/null || true)"
   case "$kind" in
     apache|nginx_apache) ;;
-    *) die "the web server is '${kind:-unknown}'; this works with apache and nginx_apache" ;;
+    openlitespeed)
+      web=openlitespeed
+      [ -d /etc/openlitespeed/conf.d ] || die "update DirectAdmin and OpenLiteSpeed first: this needs DirectAdmin 1.690 or newer"
+      ;;
+    *) die "the web server is '${kind:-unknown}'; this works with apache, nginx_apache and openlitespeed" ;;
   esac
 fi
 
@@ -52,6 +56,13 @@ install -d -m 0700 -o bogtrap -g bogtrap "$DATA"
 install -m 0755 "$gate" "$LIB/bogtrap-gate.new" && mv "$LIB/bogtrap-gate.new" "$LIB/bogtrap-gate"
 install -m 0755 "$here/bogtrap-apply" "$LIB/bogtrap-apply"
 install -m 0755 "$here/remove.sh" "$LIB/remove.sh"
+
+if [ "$panel" != none ] && [ ! -s "$DATA/policy.json" ]; then
+  # Many websites of others at once: watch first. Blocking is a choice in the panel.
+  printf '{\n  "prefix": "ops-archive",\n  "block": false\n}\n' > "$DATA/policy.json"
+  chown bogtrap:bogtrap "$DATA/policy.json"; chmod 0600 "$DATA/policy.json"
+  say "only watches for now; turn on blocking in the panel"
+fi
 
 secret() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 if [ ! -s "$ETC/gate.env" ]; then
@@ -127,7 +138,7 @@ systemctl restart bogtrap-gate.service
 # ---- the web server ----
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-module='' conf='' check=true reload=true
+module='' conf='' check=true reload=true keep='' source='' alive=''
 
 if [ "$web" = apache ]; then
   if ! command -v apxs >/dev/null && ! command -v apxs2 >/dev/null; then
@@ -176,7 +187,44 @@ elif [ "$web" = nginx ]; then
   fi
 fi
 
+if [ "$web" = openlitespeed ]; then
+  root=/usr/local/lsws
+  [ -x "$root/bin/openlitespeed" ] || die "no OpenLiteSpeed in $root"
+  # Ready made, so a server with customers needs no compiler.
+  source="$LIB/bogtrap-openlitespeed.so"
+  install -m 0755 "$here/openlitespeed/bogtrap-$(uname -m).so" "$source.new" && mv "$source.new" "$source"
+  module="$root/modules/bogtrap.so"
+  conf=/etc/openlitespeed/conf.d/bogtrap.conf
+  keep=/usr/local/directadmin/custombuild/custom/openlitespeed/conf.d/bogtrap.conf
+  mkdir -p "$(dirname "$keep")"
+  # Its own test fails on any warning, also about things that were there before.
+  check="out=\$($root/bin/openlitespeed -t 2>&1); ! grep -i 'error.*bogtrap' <<<\"\$out\""
+  reload="$root/bin/lswsctrl restart"
+  for unit in openlitespeed lshttpd lsws; do
+    if [ "$(systemctl show -p CanReload --value "$unit.service" 2>/dev/null)" = yes ]; then reload="systemctl reload $unit"; break; fi
+  done
+  for address in 127.0.0.1 $(hostname -I); do
+    case "$address" in *:*) address="[$address]" ;; esac
+    if curl -s -o /dev/null -m 5 "http://$address/"; then alive="http://$address/"; break; fi
+  done
+  [ -n "$alive" ] || die "the web server does not answer on port 80; repair that first"
+  # An update by CustomBuild removes the module. Without it the websites work, but nobody is checked.
+  cat > /etc/systemd/system/bogtrap-apply.timer <<UNIT
+[Unit]
+Description=Bogtrap: put the module back after an update of the web server
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+fi
+
 {
+  printf 'KEEP=%q\nLIB_MODULE=%q\nALIVE=%q\n' "$keep" "$source" "$alive"
   printf 'WEB=%q\nCONF=%q\nMODULE=%q\nTEST=%q\nRELOAD=%q\nPANEL=%q\n' "$web" "$conf" "$module" "$check" "$reload" "$panel"
 } > "$ETC/host.env"
 
@@ -184,5 +232,6 @@ for _ in $(seq 20); do [ -s "$DATA/secret" ] && break; sleep 0.5; done
 systemctl is-active -q bogtrap-gate.service || die "the gate does not start: journalctl -u bogtrap-gate"
 "$LIB/bogtrap-apply"
 systemctl enable -q --now bogtrap-apply.path
+[ "$web" != openlitespeed ] || systemctl enable -q --now bogtrap-apply.timer
 if [ "$web" = nginx ]; then say "add this line to every server block: include $ETC/nginx-locations.conf;"; fi
 say "ready"
