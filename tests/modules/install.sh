@@ -166,6 +166,7 @@ cp /usr/local/lib/bogtrap/bogtrap-openlitespeed.so "$T/good.so"
 echo broken > /usr/local/lib/bogtrap/bogtrap-openlitespeed.so
 if /usr/local/lib/bogtrap/bogtrap-apply; then fail "a broken module was accepted"; fi
 [ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "down with a broken module"
+cmp -s "$T/good.so" "$R/modules/bogtrap.so" || fail "the working module was not put back"
 "$T/setup.sh" --panel directadmin
 settled 10 403 -A artex/1 || fail "not repaired by installing again"
 

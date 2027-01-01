@@ -228,6 +228,8 @@ test_server() {
     curl -s -H 'Host: wp.example.net' "$SITE/.env" | grep -q INTERNAL_API_KEY= || fail "the real .env"
     curl -s -H 'Host: wp.example.net' "$SITE/ops-archive/" | grep -q 'current copy' || fail "no decoy on a site that rewrites"
     [ "$(code "$SITE/ops-archives")" = 404 ] || fail "too much is a decoy"
+    step "$web: others cannot read the key"
+    if grep -rqs "$KEY" "$T/ols/conf" "$T/ols/logs"; then fail "the key is in a file others can read"; fi
     step "$web: HTTP/2"
     [ "$(code -k --http2 https://127.0.0.1:18443/)" = 200 ] || fail "HTTP/2"
     curl -sk --http2 https://127.0.0.1:18443/ops-archive/ | grep -q 'current copy' || fail "a decoy over HTTP/2"
