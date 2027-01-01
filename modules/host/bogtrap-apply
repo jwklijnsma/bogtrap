@@ -19,7 +19,8 @@ fi
 # The gate checks this too. It ends up in a configuration file, so do not rely on that.
 [[ "$prefix" =~ ^[a-z0-9][a-z0-9-]{2,39}$ ]] || { echo "bogtrap-apply: strange path in $POLICY" >&2; exit 1; }
 
-apache() {
+# conf_*: not the bare names, because TEST runs programs such as nginx.
+conf_apache() {
   cat <<CONF
 # Written by bogtrap-apply; changes are lost.
 LoadModule bogtrap_module "$MODULE"
@@ -38,7 +39,7 @@ ProxyPassMatch "^(/\.env.*)\$" "http://$BT_LISTEN\$1" flushpackets=on
 CONF
 }
 
-nginx() {
+conf_nginx() {
   cat <<CONF
 # Written by bogtrap-apply; changes are lost.
 bogtrap on;
@@ -49,7 +50,7 @@ CONF
 }
 
 # Nginx without the module: who is caught comes from the gate, as plain deny lines.
-nginx_list() {
+conf_nginx_list() {
   cat <<CONF
 # Written by bogtrap-apply; changes are lost.
 map \$sent_http_content_type \$bogtrap_link {
@@ -64,7 +65,7 @@ CONF
 
 # One module for every website. OpenLiteSpeed lets others read its configuration, so the key is in
 # a file for root.
-openlitespeed() {
+conf_openlitespeed() {
   cat <<CONF
 # Written by bogtrap-apply; changes are lost.
 module bogtrap {
@@ -105,7 +106,7 @@ if [ "$WEB" = nginx_list ] && ! curl -fsS -m 10 -H @- "http://$BT_ADMIN_LISTEN/b
   <<<"Authorization: Bearer $BT_GATE_TOKEN" > "$new/blocked"; then
   echo "bogtrap-apply: the gate does not answer, the list stays as it is" >&2; exit 0
 fi
-"$WEB" > "$new/0"; files+=("$CONF")
+"conf_$WEB" > "$new/0"; files+=("$CONF")
 if [ "$WEB" = nginx ] || [ "$WEB" = nginx_list ]; then nginx_locations > "$new/1"; files+=("$ETC/nginx-locations.conf"); fi
 # What CustomBuild of DirectAdmin puts back after an update.
 if [ -n "${KEEP:-}" ]; then cp "$new/0" "$new/1"; files+=("$KEEP"); fi
