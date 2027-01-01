@@ -19,6 +19,16 @@ if [ "$WEB" != none ] && [ -n "$CONF" ]; then
     # Server blocks may still include this file.
     : > "$ETC/nginx-locations.conf"
   fi
+  if [ "$WEB" = nginx_list ]; then
+    template=/usr/local/directadmin/data/templates/custom/cust_nginx.CUSTOM.4.post
+    if [ -f "$template" ]; then
+      sed -i "\#^include $ETC/nginx-locations.conf;\$#d" "$template"
+      [ -s "$template" ] || rm -f "$template"
+    fi
+    sed -i "\#^include $CONF;\$#d" /etc/nginx/nginx-includes.conf
+    /usr/local/directadmin/directadmin build rewrite_confs >/dev/null 2>&1 || true
+    : > "$ETC/nginx-locations.conf"
+  fi
   rm -f "$CONF"
   [ -z "$KEEP" ] || rm -f "$KEEP"
   eval "$RELOAD" || true

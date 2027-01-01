@@ -1,15 +1,16 @@
 # DirectAdmin
 
-Protects all websites on the server. Works with the web servers `apache`, `nginx_apache` and
-`openlitespeed` of CustomBuild, not with nginx alone or LiteSpeed Enterprise. OpenLiteSpeed needs
+Protects all websites on the server. Works with the web servers `apache`, `nginx`, `nginx_apache`
+and `openlitespeed` of CustomBuild, not with LiteSpeed Enterprise. OpenLiteSpeed needs
 DirectAdmin 1.690 or newer.
 
-!!! warning "Not tried inside DirectAdmin yet"
-    The page and the installer are tested, with DirectAdmin imitated. Use a test server first.
+Tried in DirectAdmin 1.718 with OpenLiteSpeed 1.9.6. With Apache it is only tested with DirectAdmin
+imitated, so use a test server first.
 
 ## Install
 
-1. In DirectAdmin as admin: **Plugin Manager**, add `bogtrap-directadmin-*.tar.gz`, and install it.
+1. In DirectAdmin as admin: **Plugin Manager**, add `bogtrap.tar.gz`, and install it.
+   Keep that file name: DirectAdmin names the plugin after it.
 2. If the output says so, run this once as root:
 
     ```bash
@@ -23,6 +24,12 @@ With OpenLiteSpeed it adds `conf.d/bogtrap.conf`, also in `custombuild/custom`, 
 module. No website is changed and nothing is compiled. CustomBuild removes the module when it
 updates OpenLiteSpeed: the websites go on without the check, and within about an hour
 `bogtrap-apply.timer` puts it back.
+
+With `nginx` alone there is no module, because DirectAdmin builds its nginx without support for them
+and one would keep nginx from starting after an update. Every website gets the decoys and the `Link`
+header, through the template `cust_nginx.CUSTOM.4.post`, and nginx gets the blocked addresses as
+`deny` lines. So Bogtrap sees who opens a decoy, but not an attack tool that stays on the normal
+pages, and a block takes up to half a minute. This comes with one `rewrite_confs`.
 
 A new installation **only watches**. Nobody is blocked until you turn that on.
 

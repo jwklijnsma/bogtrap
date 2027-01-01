@@ -81,7 +81,9 @@ $checked = function ($on) {
 <h1>Bogtrap</h1>
 <?php if ($message !== '') { ?><p class="note"><?= $e($message) ?></p><?php } ?>
 <?php if ($wrong !== '') { ?><p class="note bad"><?= $e($wrong) ?></p><?php } ?>
-<?php if (!$status['checks']) { ?><p class="note bad">The web server has not asked the gate anything yet. Run the installation again as root: <code>/usr/local/directadmin/plugins/bogtrap/host/setup.sh --panel directadmin</code></p><?php } ?>
+<?php
+$host = (string) @file_get_contents(getenv('BOGTRAP_HOST_FILE') ?: '/etc/bogtrap/host.env');
+if (preg_match('/^WEB=nginx_list$/m', $host)) { ?><p class="note">With nginx, Bogtrap only sees who opens a decoy, not every request. A block reaches nginx within about half a minute.</p><?php } elseif (!$status['checks']) { ?><p class="note bad">The web server has not asked the gate anything yet. Run the installation again as root: <code>/usr/local/directadmin/plugins/bogtrap/host/setup.sh --panel directadmin</code></p><?php } ?>
 <?php if (!$policy['block']) { ?><p class="note">Bogtrap only watches: caught visitors are not blocked.</p><?php } ?>
 <?= Modules_Bogtrap_Page::numbers($status) ?>
 

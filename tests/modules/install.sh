@@ -63,9 +63,90 @@ systemctl start nginx
 "$T/setup.sh" --web nginx
 sed -i '0,/server_name/s##include /etc/bogtrap/nginx-locations.conf;\n\tserver_name#' /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
+sleep 1 # the old workers can take one more visitor
 try nginx old-exports
 
 systemctl disable -q --now nginx
+
+# ---- nginx alone, in the places where DirectAdmin has it ----
+step "nginx of DirectAdmin: installed, and only watches"
+DA=/usr/local/directadmin
+mkdir -p "$DA/custombuild" "$DA/data/templates" "$DA/data/users/admin" /srv/customer /etc/nginx
+echo webserver=nginx > "$DA/custombuild/options.conf"
+echo '<h1>customer</h1>' > /srv/customer/index.html; echo REAL=1 > /srv/customer/.env
+getent group admin >/dev/null || groupadd admin
+cp -a /etc/nginx "$T/nginx.before"
+: > /etc/nginx/nginx-includes.conf
+cat > /etc/nginx/nginx.conf <<'CONF'
+worker_processes 2;
+pid /run/nginx.pid;
+events { worker_connections 1024; }
+http {
+  include /etc/nginx/mime.types;
+  include /etc/nginx/nginx-includes.conf;
+  access_log off;
+  include /usr/local/directadmin/data/users/admin/nginx.conf;
+}
+CONF
+# "directadmin build rewrite_confs": the template of a website, with the hook for every website.
+cat > "$DA/directadmin" <<'SCRIPT'
+#!/bin/bash
+[ "$*" = "build rewrite_confs" ] || exit 2
+{
+  echo 'server { listen 80; server_name customer.example.net; root /srv/customer; index index.html;'
+  echo 'location ~ /(\.htaccess|\.env|\.git) { deny all; }'
+  cat /usr/local/directadmin/data/templates/custom/cust_nginx.CUSTOM.4.post 2>/dev/null
+  echo '}'
+} > /usr/local/directadmin/data/users/admin/nginx.conf
+systemctl reload nginx
+SCRIPT
+chmod 755 "$DA/directadmin"; touch "$DA/data/users/admin/nginx.conf"; systemctl start nginx; "$DA/directadmin" build rewrite_confs; sleep 1
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "this test server does not work"
+"$T/setup.sh" --panel directadmin
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "the site is down"
+curl -s --interface 127.0.0.11 http://127.0.0.1/.env | grep -q INTERNAL_API_KEY=sk_int_ || fail "no decoy .env"
+curl -s --interface 127.0.0.11 http://127.0.0.1/ops-archive/ | grep -q 'current copy' || fail "no decoys"
+curl -si --interface 127.0.0.9 http://127.0.0.1/ | grep -qi '^link: </ops-archive/>; rel="archives"' || fail "no Link header"
+token="$(cat /etc/bogtrap/panel.token)"
+curl -s -H "Authorization: Bearer $token" http://127.0.0.1:7001/admin/v1/visitors | grep -q '127.0.0.11' || fail "it does not see who opens a decoy"
+blocked() { for _ in $(seq 60); do [ "$(code 20 http://127.0.0.1/)" = "$1" ] && return; sleep 1; done; return 1; }
+block() { curl -fsS -o /dev/null -X POST -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"address": "127.0.0.20", "hours": 1, "note": "test"}' http://127.0.0.1:7001/admin/v1/blocks; }
+if block; then sleep 40; fi
+[ "$(code 20 http://127.0.0.1/)" = 200 ] || fail "it blocks without being asked"
+
+step "nginx of DirectAdmin: blocking and another path, from the panel"
+curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  -d '{"prefix": "finance-export", "block": true}' http://127.0.0.1:7001/admin/v1/policy
+block
+blocked 403 || fail "not blocked"
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "a visitor is refused"
+curl -s --interface 127.0.0.12 http://127.0.0.1/finance-export/ | grep -q 'current copy' || fail "the new path does not work"
+id="$(curl -fsS -H "Authorization: Bearer $token" http://127.0.0.1:7001/admin/v1/visitors | jq -r 'first(.. | objects | select(.address? == "127.0.0.20")) | .id')"
+curl -fsS -o /dev/null -X DELETE -H "Authorization: Bearer $token" "http://127.0.0.1:7001/admin/v1/visitors/$id"
+blocked 200 || fail "forgiven, but still blocked"
+key="$(sed -n 's/^BT_PROXY_KEY=//p' /etc/bogtrap/gate.env)"
+if sudo -u nobody grep -rqs "$key" /etc/nginx /etc/bogtrap "$DA"; then fail "the key is readable"; fi
+
+step "nginx of DirectAdmin: installing again, a configuration that does not work, and removing"
+"$T/setup.sh" --panel directadmin
+[ "$(grep -c bogtrap /etc/nginx/nginx-includes.conf)" = 1 ] || fail "the line is there twice"
+[ "$(grep -c bogtrap "$DA/data/templates/custom/cust_nginx.CUSTOM.4.post")" = 1 ] || fail "the hook is there twice"
+systemctl stop bogtrap-gate
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "down without the gate"
+systemctl restart nginx
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "nginx does not start without the gate"
+/usr/local/lib/bogtrap/remove.sh --purge
+sleep 1
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "down after removing"
+if grep -rs bogtrap /etc/nginx/nginx-includes.conf "$DA/data"; then fail "something was left behind"; fi
+# A website that already has such a location: refuse, and leave everything as it was.
+sed -i "s#echo '}'#echo 'location ^~ /.env { deny all; }' '}'#" "$DA/directadmin"; "$DA/directadmin" build rewrite_confs
+if "$T/setup.sh" --panel directadmin; then fail "installed with a configuration that does not work"; fi
+nginx -t 2>/dev/null || fail "left nginx with a broken configuration"
+systemctl restart nginx
+[ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "down after a refused installation"
+/usr/local/lib/bogtrap/remove.sh --purge
+systemctl stop nginx; rm -rf /etc/nginx "$DA"; mv "$T/nginx.before" /etc/nginx; rm -f /srv/customer/.env
 
 # ---- OpenLiteSpeed, in the places where CustomBuild of DirectAdmin has it ----
 version="${OLS_VERSION:-1.9.1}" R=/usr/local/lsws custom=/usr/local/directadmin/custombuild
