@@ -35,7 +35,8 @@ if [ "$panel" = directadmin ]; then
       web=openlitespeed
       [ -d /etc/openlitespeed/conf.d ] || die "update DirectAdmin and OpenLiteSpeed first: this needs DirectAdmin 1.690 or newer"
       ;;
-    *) die "the web server is '${kind:-unknown}'; this works with apache, nginx_apache and openlitespeed" ;;
+    nginx) web=nginx_list ;;
+    *) die "the web server is '${kind:-unknown}'; this works with apache, nginx, nginx_apache and openlitespeed" ;;
   esac
 fi
 
@@ -120,6 +121,8 @@ Description=Bogtrap: bring the web server up to date with the settings
 [Service]
 Type=oneshot
 ExecStart=$LIB/bogtrap-apply
+SyslogLevel=notice
+LogLevelMax=notice
 UNIT
 cat > /etc/systemd/system/bogtrap-apply.path <<UNIT
 [Unit]
@@ -223,6 +226,50 @@ UNIT
   systemctl daemon-reload
 fi
 
+if [ "$web" = nginx_list ]; then
+  # DirectAdmin builds its nginx without --with-compat, and a module would keep nginx from starting
+  # after an update. So no module: the decoys, and a list of blocked addresses in plain nginx.
+  conf="$ETC/nginx-blocklist.conf"
+  check='nginx -t' reload='systemctl reload nginx'
+  (umask 077; touch "$conf" "$ETC/nginx-locations.conf")
+  includes=/etc/nginx/nginx-includes.conf
+  [ -f "$includes" ] || die "no $includes; is this nginx of DirectAdmin?"
+  nginx -t 2>/dev/null || die "nginx -t already fails; repair that first"
+  template=/usr/local/directadmin/data/templates/custom/cust_nginx.CUSTOM.4.post
+  mkdir -p "$(dirname "$template")"
+  line="include $ETC/nginx-locations.conf;"
+  grep -qxF "include $conf;" "$includes" || echo "include $conf;" >> "$includes"
+  if ! grep -qxF "$line" "$template" 2>/dev/null; then
+    echo "$line" >> "$template"
+    say "DirectAdmin writes the configuration of all websites again"
+    if ! /usr/local/directadmin/directadmin build rewrite_confs >"$work/rewrite.log" 2>&1 || ! nginx -t 2>>"$work/rewrite.log"; then
+      sed -i "\#^$line\$#d" "$template"; [ -s "$template" ] || rm -f "$template"
+      sed -i "\#^include $conf;\$#d" "$includes"
+      /usr/local/directadmin/directadmin build rewrite_confs >/dev/null 2>&1 || true
+      tail -n 30 "$work/rewrite.log" >&2
+      die "nginx does not accept the new configuration, put the old one back"
+    fi
+    for _ in $(seq 60); do
+      grep -qsF "$line" /usr/local/directadmin/data/users/*/nginx.conf && break
+      sleep 1
+    done
+    grep -qsF "$line" /usr/local/directadmin/data/users/*/nginx.conf || say "the websites do not have the decoys yet; run: da build rewrite_confs"
+  fi
+  cat > /etc/systemd/system/bogtrap-apply.timer <<UNIT
+[Unit]
+Description=Bogtrap: bring the list of blocked addresses to nginx
+
+[Timer]
+OnActiveSec=30
+OnUnitActiveSec=30
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+fi
+
 {
   printf 'KEEP=%q\nLIB_MODULE=%q\nALIVE=%q\n' "$keep" "$source" "$alive"
   printf 'WEB=%q\nCONF=%q\nMODULE=%q\nTEST=%q\nRELOAD=%q\nPANEL=%q\n' "$web" "$conf" "$module" "$check" "$reload" "$panel"
@@ -232,6 +279,6 @@ for _ in $(seq 20); do [ -s "$DATA/secret" ] && break; sleep 0.5; done
 systemctl is-active -q bogtrap-gate.service || die "the gate does not start: journalctl -u bogtrap-gate"
 "$LIB/bogtrap-apply"
 systemctl enable -q --now bogtrap-apply.path
-[ "$web" != openlitespeed ] || systemctl enable -q --now bogtrap-apply.timer
+case "$web" in openlitespeed|nginx_list) systemctl enable -q --now bogtrap-apply.timer ;; esac
 if [ "$web" = nginx ]; then say "add this line to every server block: include $ETC/nginx-locations.conf;"; fi
 say "ready"

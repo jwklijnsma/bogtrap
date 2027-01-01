@@ -48,6 +48,20 @@ bogtrap_link "/$prefix/";
 CONF
 }
 
+# Nginx without the module: who is caught comes from the gate, as plain deny lines.
+nginx_list() {
+  cat <<CONF
+# Written by bogtrap-apply; changes are lost.
+map \$sent_http_content_type \$bogtrap_link {
+    default "";
+    "~^text/html" "</$prefix/>; rel=\"archives\"";
+}
+add_header Link \$bogtrap_link;
+CONF
+  # Only addresses, whatever the gate says.
+  grep -E '^[0-9a-fA-F.:]+(/[0-9]+)?$' "$new/blocked" | sort -u | sed 's/.*/deny &;/' || true
+}
+
 # One module for every website. OpenLiteSpeed lets others read its configuration, so the key is in
 # a file for root.
 openlitespeed() {
@@ -66,10 +80,12 @@ CONF
 
 # For every server { } block: include this file.
 nginx_locations() {
-  cat <<CONF
-# Written by bogtrap-apply; changes are lost.
-location ~ ^/($prefix(/|\$)|\.env) {
-    bogtrap off;
+  echo "# Written by bogtrap-apply; changes are lost."
+  # Two exact forms and no regular expression: these win from what a panel or a site has.
+  for where in "= /$prefix" "^~ /$prefix/" "^~ /.env"; do
+    cat <<CONF
+location $where {
+$([ "$WEB" != nginx ] || echo "    bogtrap off;")
     proxy_pass http://$BT_LISTEN;
     proxy_buffering off;
     proxy_set_header Host \$host;
@@ -77,6 +93,7 @@ location ~ ^/($prefix(/|\$)|\.env) {
     proxy_set_header X-Bogtrap-Key "$BT_PROXY_KEY";
 }
 CONF
+  done
 }
 
 umask 077
@@ -84,8 +101,12 @@ new="$(mktemp -d)"
 trap 'rm -rf "$new"' EXIT
 files=()
 if [ "$WEB" = openlitespeed ]; then printf '%s\n' "$BT_PROXY_KEY" > "$ETC/proxy.key"; chmod 0600 "$ETC/proxy.key"; fi
+if [ "$WEB" = nginx_list ] && ! curl -fsS -m 10 -H @- "http://$BT_ADMIN_LISTEN/blocklist.txt" \
+  <<<"Authorization: Bearer $BT_GATE_TOKEN" > "$new/blocked"; then
+  echo "bogtrap-apply: the gate does not answer, the list stays as it is" >&2; exit 0
+fi
 "$WEB" > "$new/0"; files+=("$CONF")
-if [ "$WEB" = nginx ]; then nginx_locations > "$new/1"; files+=("$ETC/nginx-locations.conf"); fi
+if [ "$WEB" = nginx ] || [ "$WEB" = nginx_list ]; then nginx_locations > "$new/1"; files+=("$ETC/nginx-locations.conf"); fi
 # What CustomBuild of DirectAdmin puts back after an update.
 if [ -n "${KEEP:-}" ]; then cp "$new/0" "$new/1"; files+=("$KEEP"); fi
 
@@ -108,7 +129,11 @@ if [ "$WEB" = openlitespeed ] && ! cmp -s "$LIB_MODULE" "$MODULE"; then
   if [ -e "$MODULE" ]; then cp -p "$MODULE" "$new/module.old"; fi
   install -m 0755 "$LIB_MODULE" "$MODULE.new" && mv "$MODULE.new" "$MODULE"
 fi
-[ "$changed" = 1 ] || { echo "bogtrap-apply: nothing to do"; exit 0; }
+if [ "$changed" = 0 ]; then
+  # This one runs twice a minute.
+  [ "$WEB" = nginx_list ] || echo "bogtrap-apply: nothing to do"
+  exit 0
+fi
 
 restore() {
   for n in "${!files[@]}"; do

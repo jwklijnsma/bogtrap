@@ -6,10 +6,10 @@
 | [Apache](apache.md) | A server with Apache 2.4 | The same |
 | [OpenLiteSpeed](openlitespeed.md) | OpenLiteSpeed 1.8 and 1.9 | The module; its configuration by hand |
 | [Traefik](traefik.md) | Traefik 3 | A middleware that does the check and the decoys |
-| [DirectAdmin](directadmin.md) | Apache, nginx_apache or OpenLiteSpeed | All websites of the server, with a page for the admin |
+| [DirectAdmin](directadmin.md) | Apache, nginx, nginx_apache or OpenLiteSpeed | All websites of the server, with a page for the admin |
 | [Plesk](plesk.md) | Plesk Obsidian on Linux | The same |
 
-They all do this:
+They all do this (nginx alone on DirectAdmin [does less](directadmin.md)):
 
 - **Ask the gate** about every request, and refuse who is caught.
 - **Let everybody in when the gate is away** or takes longer than 250 ms (OpenLiteSpeed: 50 ms). The log says so.
