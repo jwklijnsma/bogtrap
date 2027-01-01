@@ -7,7 +7,7 @@ Inspired by [tarpits.ai](https://tarpits.ai/), but self-hosted, and it does the 
   that begs to be forged, a note only AI agents act on, and a decoy sign-in.
 - **Blocks the rest of your site**: Traefik, nginx or Caddy asks Bogtrap about every request. There
   is a blocklist for firewalls as well.
-- **Modules** for nginx, Apache and Traefik, and plugins for DirectAdmin and Plesk.
+- **Modules** for nginx, Apache, OpenLiteSpeed and Traefik, and plugins for DirectAdmin and Plesk.
 - **Slow answers** that cost the attacker minutes and you a few kilobytes.
 - **A web GUI** with who was caught, why, and every step they took. Alerts by webhook, Prometheus
   metrics, an audit log, two-factor and single sign-on.
