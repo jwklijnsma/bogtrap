@@ -121,11 +121,16 @@ printf 'docRoot $VH_ROOT/\n' > /etc/openlitespeed/customer.conf
 cat > /etc/systemd/system/openlitespeed.service <<UNIT
 [Service]
 Type=forking
+PIDFile=/var/run/openlitespeed.pid
 ExecStart=$R/bin/lswsctrl start
 ExecReload=$R/bin/lswsctrl restart
 ExecStop=$R/bin/lswsctrl delay-stop
 KillMode=none
+PrivateTmp=false
+Restart=on-failure
+RestartSec=5
 UNIT
+echo PIDFILE=/var/run/openlitespeed.pid > "$R/bin/lsws_env"
 systemctl daemon-reload
 systemctl start openlitespeed || fail "OpenLiteSpeed does not start"
 sleep 3
@@ -151,7 +156,7 @@ key="$(sed -n 's/^BT_PROXY_KEY=//p' /etc/bogtrap/gate.env)"
 if sudo -u nobody grep -rqs "$key" /etc/openlitespeed /etc/bogtrap "$custom"; then fail "the key is readable"; fi
 
 step "openlitespeed: CustomBuild removed the module; it comes back"
-rm "$R/modules/bogtrap.so"; systemctl reload openlitespeed
+rm "$R/modules/bogtrap.so"; systemctl reload openlitespeed || true
 settled 10 200 -A artex/1 || fail "down without the module"
 systemctl start bogtrap-apply
 settled 10 403 -A artex/1 || fail "the module did not come back"

@@ -122,7 +122,13 @@ if ! answer="$(eval "$TEST" 2>&1)"; then
   echo "$answer" >&2
   exit 1
 fi
-eval "$RELOAD"
+if [ -n "${ALIVE:-}" ]; then
+  # OpenLiteSpeed replaces its main process, which systemd can call a failure. What counts is
+  # whether it answers.
+  eval "$RELOAD" || echo "bogtrap-apply: the reload reported a problem, looking at the web server itself" >&2
+else
+  eval "$RELOAD"
+fi
 if [ -n "${ALIVE:-}" ] && [ "$was_alive" = yes ]; then
   sleep 3
   for _ in 1 2 3 4 5; do alive && break; sleep 2; done
