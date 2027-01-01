@@ -33,7 +33,9 @@ cp -r directadmin/. "$T/da/"
 mkdir "$T/da/lib"; cp shared/{Gate,Page}.php "$T/da/lib/"
 cp -r "$host" "$T/da/host"
 sed -i "s/@VERSION@/$version/" "$T/da/plugin.conf"
-pack "$out/bogtrap-directadmin-$version.tar.gz" -C "$T/da" .
+# DirectAdmin names the directory of the plugin after this file, up to the first dot, and the page
+# only works from "bogtrap". So no version in this name.
+pack "$out/bogtrap.tar.gz" -C "$T/da" .
 
 # Plesk
 mkdir "$T/plesk"
@@ -53,5 +55,5 @@ PY
 
 # Traefik: for plugins-local/src/github.com/jwklijnsma/bogtrap/modules/traefik
 pack "$out/bogtrap-traefik-$version.tar.gz" -C .. modules/traefik LICENSE
-(cd "$out" && sha256sum "bogtrap-"*"-$version".* > "bogtrap-$version-sha256.txt")
+(cd "$out" && sha256sum bogtrap.tar.gz "bogtrap-"*"-$version".* > "bogtrap-$version-sha256.txt")
 ls -l "$out"

@@ -4,12 +4,13 @@ Protects all websites on the server. Works with the web servers `apache`, `nginx
 `openlitespeed` of CustomBuild, not with nginx alone or LiteSpeed Enterprise. OpenLiteSpeed needs
 DirectAdmin 1.690 or newer.
 
-!!! warning "Not tried inside DirectAdmin yet"
-    The page and the installer are tested, with DirectAdmin imitated. Use a test server first.
+Tried in DirectAdmin 1.718 with OpenLiteSpeed 1.9.6. With Apache it is only tested with DirectAdmin
+imitated, so use a test server first.
 
 ## Install
 
-1. In DirectAdmin as admin: **Plugin Manager**, add `bogtrap-directadmin-*.tar.gz`, and install it.
+1. In DirectAdmin as admin: **Plugin Manager**, add `bogtrap.tar.gz`, and install it.
+   Keep that file name: DirectAdmin names the plugin after it.
 2. If the output says so, run this once as root:
 
     ```bash
