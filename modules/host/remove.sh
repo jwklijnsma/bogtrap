@@ -23,7 +23,8 @@ if [ "$WEB" != none ] && [ -n "$CONF" ]; then
   [ -z "$KEEP" ] || rm -f "$KEEP"
   eval "$RELOAD" || true
   # The old processes of OpenLiteSpeed still finish their visitors with this; the file may go.
-  [ "$WEB" != openlitespeed ] || rm -f "$MODULE"
+  # It also makes a .def next to a module and a copy of each configuration file with a 0.
+  [ "$WEB" != openlitespeed ] || rm -f "$MODULE" "${MODULE%.so}.def" "${CONF}0"
 fi
 systemctl disable -q --now bogtrap-gate.service 2>/dev/null || true
 rm -f /etc/systemd/system/bogtrap-{gate.service,apply.service,apply.path,apply.timer}
