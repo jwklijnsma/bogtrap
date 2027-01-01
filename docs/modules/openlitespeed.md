@@ -6,20 +6,22 @@ One module for the whole server, tested with OpenLiteSpeed 1.8.5 and 1.9.1. On D
 1. Install the gate from the host package: `sudo ./setup.sh --web none`.
 2. Copy the module:
    `sudo install -m 755 openlitespeed/bogtrap-$(uname -m).so /usr/local/lsws/modules/bogtrap.so`
-3. Add this to `httpd_config.conf`, with the `BT_PROXY_KEY` of `/etc/bogtrap/gate.env`:
+3. Put the `BT_PROXY_KEY` of `/etc/bogtrap/gate.env` in `/etc/bogtrap/proxy.key`, with mode 600.
+   Not in the configuration of OpenLiteSpeed: other users can read that.
+4. Add this to `httpd_config.conf`:
 
     ```text
     module bogtrap {
       ls_enabled 1
       check 127.0.0.1:7001
       decoys 127.0.0.1:7000
-      key THE_KEY
+      keyfile /etc/bogtrap/proxy.key
       prefix ops-archive
       timeout 50
     }
     ```
 
-4. `sudo /usr/local/lsws/bin/lswsctrl restart`
+5. `sudo /usr/local/lsws/bin/lswsctrl restart`
 
 The values only count in the server configuration, not in that of a website. When you change the
 path in the settings of the gate, change `prefix` too.
