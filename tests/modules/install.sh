@@ -100,7 +100,7 @@ cat > "$DA/directadmin" <<'SCRIPT'
 } > /usr/local/directadmin/data/users/admin/nginx.conf
 systemctl reload nginx
 SCRIPT
-chmod 755 "$DA/directadmin"; systemctl start nginx; "$DA/directadmin" build rewrite_confs; sleep 1
+chmod 755 "$DA/directadmin"; touch "$DA/data/users/admin/nginx.conf"; systemctl start nginx; "$DA/directadmin" build rewrite_confs; sleep 1
 [ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "this test server does not work"
 "$T/setup.sh" --panel directadmin
 [ "$(code 9 http://127.0.0.1/)" = 200 ] || fail "the site is down"
